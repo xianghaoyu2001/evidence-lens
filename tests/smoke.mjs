@@ -1,0 +1,270 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const BASE = process.env.BASE_URL || "http://127.0.0.1:4173";
+const MOCK_BASE = process.env.MOCK_BASE_URL || "http://127.0.0.1:4199/v1";
+const OUT = path.resolve("test-results");
+await mkdir(OUT, { recursive: true });
+
+const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const context = await browser.newContext({
+  viewport: { width: 1440, height: 1000 },
+  acceptDownloads: true
+});
+const page = await context.newPage();
+const consoleErrors = [];
+page.on("console", (msg) => {
+  if (msg.type() === "error") consoleErrors.push(msg.text());
+});
+page.on("pageerror", (error) => consoleErrors.push(`pageerror: ${error.message}`));
+
+const report = { checks: [], screenshots: [] };
+function ok(name) {
+  report.checks.push(name);
+  console.log("  ✓ " + name);
+}
+
+try {
+  // -------------------------------------------------------------------------
+  // 1. Built-in reader, filters, inspector, source modal, feedback
+  // -------------------------------------------------------------------------
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  assert.equal(await page.locator(".claim").count(), 5, "demo should have 5 claims");
+  assert.equal(await page.locator(".claim--supported").count(), 2);
+  assert.equal(await page.locator(".claim--weak").count(), 3);
+  assert.match(await page.locator("#claimCountLabel").innerText(), /5 条可核查主张.*2 条有直接证据.*3 条需核查/);
+  assert.match(await page.locator("#modeLabel").innerText(), /内置演示数据/);
+  assert.match(await page.locator("#inspector .band-title").innerText(), /原文未报告 6 个月随访/);
+  ok("内置示例：5 条主张、2 条直接支持、3 条需核查，默认定位第 3 条");
+
+  await page.locator("#focusToggle").click();
+  assert.equal(await page.locator("#focusToggle").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#claims").evaluate((el) => el.classList.contains("is-focused")), true);
+  await page.locator("#showAllInline").click();
+  assert.equal(await page.locator("#focusToggle").getAttribute("aria-pressed"), "false");
+  ok("聚焦待核查 / 查看完整摘要切换");
+
+  await page.locator('.claim[data-claim="c4"]').click();
+  assert.match(await page.locator("#inspector .band-title").innerText(), /结论被放大/);
+  assert.match(await page.locator("#inspector .claim-quote").innerText(), /一线非药物干预/);
+  assert.match(await page.locator("#inspector .quote-check").innerText(), /已逐字命中给定原文/);
+  await page.screenshot({ path: path.join(OUT, "reader-c4.png"), fullPage: false });
+  ok("点击主张可切换证据详情，直接支持/外推的区别可读");
+
+  await page.locator('#inspector [data-action="open-source"]').click();
+  await page.locator("#sourceModal").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#sourceModal .source-quote-card").count(), 2);
+  assert.match(await page.locator("#sourceModalBody").innerText(), /已逐字命中给定原文/);
+  await page.screenshot({ path: path.join(OUT, "source-modal.png"), fullPage: false });
+  await page.keyboard.press("Escape");
+  await page.locator("#sourceModal").waitFor({ state: "hidden" });
+  ok("原文上下文弹层：展示 2 条原文线索，可用 Esc 关闭");
+
+  await page.locator('#inspector .verdict-btn[data-verdict="partial"]').click();
+  assert.match(await page.locator("#verdictResult").innerText(), /已记录：部分支持/);
+  const storedVerdicts = await page.evaluate(() => JSON.parse(localStorage.getItem("evidence-lens-verdicts-v1") || "{}"));
+  assert.equal(storedVerdicts["demo-v1"].c4, "partial");
+  ok("读者核对结果可记录到本机 localStorage");
+
+  // -------------------------------------------------------------------------
+  // 2. Evaluation blueprint view
+  // -------------------------------------------------------------------------
+  await page.locator('[data-view="eval"]').click();
+  await page.locator("#view-eval").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#view-reader").isHidden(), true);
+  assert.equal(await page.locator(".eval-stage").count(), 3);
+  assert.match(await page.locator("#stage-reader").innerText(), /弱证据检出率/);
+  assert.match(await page.locator("#stage-reader").innerText(), /强证据误报率/);
+  assert.match(await page.locator("#stage-offline").innerText(), /弱证据召回率/);
+  await page.screenshot({ path: path.join(OUT, "eval-top.png"), fullPage: false });
+  ok("评估视图：离线金标 → 读者随机实验 → 上线监测三层齐全");
+
+  await page.locator('[data-view="reader"]').click();
+  await page.locator("#view-reader").waitFor({ state: "visible" });
+
+  // -------------------------------------------------------------------------
+  // 3. API configuration and error path
+  // -------------------------------------------------------------------------
+  await page.locator("#openAiButton").click();
+  await page.locator("#aiModal").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#transportBadge").textContent.includes("本地代理已就绪"));
+  assert.equal(await page.locator("#apiBase").inputValue(), "");
+  assert.ok((await page.locator("#sourceText").inputValue()).includes("虚构研究"));
+  assert.ok((await page.locator("#summaryText").inputValue()).includes("停止干预 6 个月后"));
+  await page.locator('[data-provider="deepseek"]').click();
+  assert.equal(await page.locator("#apiBase").inputValue(), "https://api.deepseek.com");
+  assert.equal(await page.locator("#apiModel").inputValue(), "deepseek-chat");
+  ok("AI 核查台：服务商预设、演示文本预填、本地代理状态检测");
+
+  await page.locator("#apiBase").fill(MOCK_BASE);
+  await page.locator("#apiModel").fill("mock-good");
+  await page.locator("#apiKey").fill("wrong-key");
+  await page.locator("#runAuditButton").click();
+  await page.locator("#runError").waitFor({ state: "visible" });
+  assert.match(await page.locator("#runError").innerText(), /401/);
+  assert.match(await page.locator("#runError").innerText(), /API Key 无效/);
+  assert.equal(await page.locator("#aiModal").isVisible(), true);
+  ok("错误路径：错误密钥得到可读的 401 提示，表单和输入保留");
+
+  // -------------------------------------------------------------------------
+  // 4. Real API-shaped call through local proxy
+  // -------------------------------------------------------------------------
+  await page.locator("#apiKey").fill("test-key");
+  await page.locator("#runAuditButton").click();
+  await page.waitForFunction(() => document.querySelector("#modeLabel").textContent.includes("真实模型结果"), null, {
+    timeout: 15000
+  });
+  await page.locator("#aiModal").waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".claim").count(), 5);
+  assert.equal(await page.locator(".claim--supported").count(), 2);
+  assert.equal(await page.locator(".claim--weak").count(), 3);
+  assert.match(await page.locator("#modeDetail").innerText(), /mock-good/);
+  assert.match(await page.locator("#modeDetail").innerText(), /tokens/);
+  assert.match(await page.locator("#paperTitle").innerText(), /你的 AI 摘要/);
+  assert.match(await page.locator("#overallNote").innerText(), /模型初筛/);
+  assert.equal(await page.locator("#restoreDemoButton").isVisible(), true);
+  await page.screenshot({ path: path.join(OUT, "reader-live-mock.png"), fullPage: false });
+  ok("真实调用链：浏览器 → 本地代理 → OpenAI 兼容接口 → 逐句结构化渲染");
+
+  // Check that verification really uses the MODEL's returned quotes, not demo text.
+  await page.locator('.claim[data-claim="c1"]').click();
+  assert.match(await page.locator("#inspector .source-loc").innerText(), /Results 3.1/);
+  assert.match(await page.locator("#inspector .explain-copy").innerText(), /Results/);
+  ok("真实结果使用模型返回的理由与引文位置，并重新逐字匹配成功");
+
+  await page.locator('#inspector .verdict-btn[data-verdict="supported"]').click();
+  assert.match(await page.locator("#verdictResult").innerText(), /已记录：原文支持/);
+
+  // -------------------------------------------------------------------------
+  // 5. Export JSON does not leak API key
+  // -------------------------------------------------------------------------
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportButton").click();
+  const download = await downloadPromise;
+  const exportPath = path.join(OUT, "export-check.json");
+  await download.saveAs(exportPath);
+  const exported = JSON.parse(await readFile(exportPath, "utf8"));
+  assert.equal(exported.run.model, "mock-good");
+  assert.equal(exported.result.claims.length, 5);
+  assert.equal(exported.userVerdicts.c1, "supported");
+  assert.equal(JSON.stringify(exported).includes("test-key"), false);
+  assert.equal(JSON.stringify(exported).includes("wrong-key"), false);
+  assert.equal("apiKey" in exported.run, false);
+  ok("导出 JSON 包含结构化结果与用户判断，且不含 API Key");
+
+  // -------------------------------------------------------------------------
+  // 6. Automatic parameter fallback for providers without response_format
+  // -------------------------------------------------------------------------
+  await page.locator("#openAiButton").click();
+  await page.locator("#aiModal").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#apiKey").inputValue(), "test-key");
+  assert.equal(await page.locator("#apiBase").inputValue(), MOCK_BASE);
+  await page.locator("#apiModel").fill("mock-no-json-mode");
+  await page.locator("#runAuditButton").click();
+  await page.waitForFunction(
+    () => document.querySelector("#modeDetail").textContent.includes("mock-no-json-mode"),
+    null,
+    { timeout: 15000 }
+  );
+  assert.equal(await page.locator("#runError").isHidden(), true);
+  ok("兼容性回退：接口拒绝 response_format 时自动去掉该参数并重试成功");
+
+  // -------------------------------------------------------------------------
+  // 7. Unverifiable model quote is downgraded, not trusted
+  // -------------------------------------------------------------------------
+  await page.locator("#openAiButton").click();
+  await page.locator("#aiModal").waitFor({ state: "visible" });
+  await page.locator("#apiModel").fill("mock-bad-quote");
+  await page.locator("#runAuditButton").click();
+  await page.waitForFunction(
+    () => document.querySelector("#modeDetail").textContent.includes("mock-bad-quote"),
+    null,
+    { timeout: 15000 }
+  );
+  assert.equal(await page.locator(".claim--uncertain").count(), 1);
+  assert.match(await page.locator("#modeDetail").innerText(), /引文 \d+\/\d+ 逐字命中/);
+  await page.locator('.claim[data-claim="c1"]').click();
+  assert.match(await page.locator("#inspector .band-title").innerText(), /缺少可定位的原文依据/);
+  assert.match(await page.locator("#inspector .inspector-warning").innerText(), /自动校验未通过/);
+  assert.match(await page.locator("#inspector .quote-check").innerText(), /未逐字命中原文/);
+  await page.screenshot({ path: path.join(OUT, "reader-unverified-quote.png"), fullPage: false });
+  ok("反幻觉护栏：模型给出无法在原文逐字找到的引文时，自动降级为「暂时无法判断」");
+
+  // -------------------------------------------------------------------------
+  // 8. Restore built-in demo and mobile layout screenshot
+  // -------------------------------------------------------------------------
+  await page.locator("#restoreDemoButton").click();
+  assert.match(await page.locator("#modeLabel").innerText(), /内置演示数据/);
+  assert.equal(await page.locator(".claim").count(), 5);
+  ok("可一键恢复内置示例，真实结果不会覆盖示例文件");
+
+  // -------------------------------------------------------------------------
+  // 9. Direct-from-browser path (no local /api/health proxy), like GitHub Pages
+  // -------------------------------------------------------------------------
+  const directContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const directPage = await directContext.newPage();
+  await directPage.route("**/api/health", (route) => route.fulfill({ status: 404, body: "not found" }));
+  await directPage.goto(BASE, { waitUntil: "networkidle" });
+  await directPage.locator("#openAiButton").click();
+  await directPage.locator("#aiModal").waitFor({ state: "visible" });
+  await directPage.waitForFunction(() => document.querySelector("#transportBadge").textContent.includes("浏览器直连"));
+  await directPage.locator("#apiBase").fill(MOCK_BASE);
+  await directPage.locator("#apiModel").fill("mock-direct");
+  await directPage.locator("#apiKey").fill("test-key");
+  await directPage.locator("#runAuditButton").click();
+  await directPage.waitForFunction(
+    () => document.querySelector("#modeDetail").textContent.includes("mock-direct"),
+    null,
+    { timeout: 15000 }
+  );
+  assert.equal(await directPage.locator("#runError").isHidden(), true);
+  assert.match(await directPage.locator("#modeDetail").innerText(), /mock-direct/);
+  await directContext.close();
+  ok("浏览器直连路径（模拟 GitHub Pages）：跨域 mock 接口可完成真实核查");
+
+  const mobile = await context.newPage();
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  await mobile.goto(BASE, { waitUntil: "networkidle" });
+  await mobile.screenshot({ path: path.join(OUT, "mobile-reader.png"), fullPage: true });
+  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `mobile layout should not overflow horizontally, got ${overflow}px`);
+  ok("移动端 390px：无横向溢出，单列阅读");
+  await mobile.close();
+
+  const expectedNetworkLogs = consoleErrors.filter(
+    (line) =>
+      line.includes("Failed to load resource: the server responded with a status of 401") ||
+      line.includes("Failed to load resource: the server responded with a status of 400")
+  );
+  const unexpectedConsoleErrors = consoleErrors.filter((line) => !expectedNetworkLogs.includes(line));
+  assert.deepEqual(unexpectedConsoleErrors, [], "no unexpected browser console errors expected");
+  ok("整个流程无 JS 异常；仅记录测试中故意触发的 401/400 网络日志");
+
+  await writeFile(
+    path.join(OUT, "report.json"),
+    JSON.stringify(
+      {
+        browser: "Chrome",
+        base: BASE,
+        ...report,
+        expectedNetworkConsoleLogs: expectedNetworkLogs,
+        unexpectedConsoleErrors
+      },
+      null,
+      2
+    )
+  );
+  console.log(`\nAll ${report.checks.length} checks passed. Report saved to test-results/report.json`);
+} catch (error) {
+  report.failure = error.message;
+  await page.screenshot({ path: path.join(OUT, "failure.png"), fullPage: true }).catch(() => {});
+  console.error("\nTEST FAILED:", error);
+  console.error("consoleErrors:", consoleErrors);
+  await writeFile(path.join(OUT, "report.json"), JSON.stringify({ ...report, consoleErrors }, null, 2));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

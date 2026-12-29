@@ -1,0 +1,134 @@
+# 证据镜 Evidence Lens
+
+> **有引用，不等于有证据。**  
+> 一个可填入 API 真实运行的科研摘要证据充分性工作台：找出 AI 摘要中“原文未报告 / 范围被放大 / 机制未检验”的句子，并给出一套可证伪的验证方案。
+
+**在线体验：** <https://xianghaoyu2001.github.io/evidence-lens/>  
+**仓库：** <https://github.com/xianghaoyu2001/evidence-lens>
+
+![证据镜工作台：AI 摘要与右侧证据检查卡](assets/reader-viewport.png)
+
+> 这是独立完成的概念原型，不代表深势科技或玻尔，也不属于任何官方产品。内置论文、作者、数值与原文引文均为**虚构演示**。真实模型运行产生的结果是你配置的模型给出的初筛，仍需研究者人工判断。
+
+## 1. 它是什么
+
+研究对话式 AI 或科研助手时，常见做法是让摘要“附上引用”。但科研读者还需要知道：
+
+- 原文到底报告了什么、没报告什么？
+- 摘要是否把 12 周的结果写成 6 个月长期有效？把特定人群写成“所有老年人”？把没测量的机制写成结论？
+- 当系统对证据没有把握时，读者能否看见这个“不确定”，而不是把没有高亮误读为“已经没问题”？
+
+「证据镜」就做这一层：**AI 初筛 → 逐句证据状态 → 读者决定是否采信/核查**。它不替代 Bohrium 已有的引文定位，而是设想接在其后，把残余不确定性讲清楚。
+
+## 2. 当前已经实现的真实功能
+
+- **内置虚构样例**：5 条摘要主张，2 条有直接证据、3 条需核查（分别演示“原文未报告”“范围被放大”“机制未检验”）。点击任意句子可看拆解、原文引文、保守改写。
+- **可填写 API 实际运行**：点“接入模型 API”，填写 Base URL、模型 ID、API Key，粘贴原文和 AI 摘要，页面会真实调用 OpenAI Chat Completions 兼容接口。
+- **不是假的“AI 分析”**：浏览器逐句编号 → 发送 prompt → 解析结构化 JSON → 渲染。没有 API Key 时只播放内置示例，不会伪装成真实模型输出。
+- **反幻觉护栏**：模型给的每条原文引文都会与用户粘贴的原文做标准化逐字匹配。若一条 `SUPPORTED / PARTIAL / CONTRADICTED` 没有能在原文中逐字找到的引文，浏览器自动降级为 `暂时无法判断` 并展示警告。
+- **原文上下文与可编辑的边界表述**：每句给出“原文实际说了什么”“可以怎么说才不过界”，原文位置、引文与核验状态放在一起。
+- **读者核对记录与 JSON 导出**：记录“我觉得原文支持/部分支持/未提及/相反/无法判断”，导出当前结构化结果与核对数据（不包含 API Key），用于建立评测集或分析错误。
+- **“如何证明有效”视图**：离线金标指标、读者随机对照设计、上线盲审/行为看板；明确区分“设计稿”和“实验结果”。
+- **移动端适配**、键盘可操作、弹层焦点循环、减少动效偏好支持。
+
+截图：[AI 核查台](assets/ai-workbench.png) ・ [评估蓝图（首屏）](assets/evaluation-viewport.png) ・ [完整评估蓝图](assets/evaluation-desktop.png)
+
+## 3. 立即运行
+
+### 选项 A：在线体验（GitHub Pages）
+
+打开 <https://xianghaoyu2001.github.io/evidence-lens/>：
+
+1. 不需要 Key，先点句子体验内置虚构样例。
+2. 要跑真实模型，点右上角「接入模型 API」或主按钮。选服务商预设 → 填你的 Key → 开始真实核查。
+3. 页面是纯静态的，Key 默认只保存在标签页内存（可选“在本浏览器记住”写入 localStorage）。请求由浏览器直接发给服务商；页面没有额外统计或后端。
+
+> 浏览器直连需要服务商的 API 允许跨域。Cloud 服务商（例如 DeepSeek、OpenAI、OpenRouter、SiliconFlow 等）有的支持、有的可能限制；若遇到 CORS / 混合内容 / 本地 Ollama，推荐使用下面的本地方式。
+
+### 选项 B：本地运行（推荐；自带 CORS 代理）
+
+需要 Node.js 18+（开发与测试使用 Node 24）。不需要安装任何运行时依赖：
+
+```bash
+git clone https://github.com/xianghaoyu2001/evidence-lens.git
+cd evidence-lens
+node server.mjs
+# 打开 http://127.0.0.1:4173
+```
+
+Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本机测试时可以通过已安装的 Node 直接运行 `node server.mjs`。
+
+本地服务做两件事：
+
+1. 提供静态页面；
+2. 在 `http://127.0.0.1:4173/api/llm` 提供**仅监听回环地址**的代理，把浏览器发来的请求连同你的 Authorization 头转发到你填写的 endpoint。它不写请求/密钥日志，也不持久化任何内容；按 `Ctrl+C` 即停。
+
+### 可填写的 API 配置
+
+| 服务商示例 | Base URL | 模型 ID 示例 | 说明 |
+|---|---|---|---|
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 也支持填到 `/v1`；页面会自动拼 `/chat/completions` |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` 或你账户可用的模型 | 以你的控制台可用模型为准 |
+| OpenRouter | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` 或任意其在售模型 | 模型名需带厂商前缀，以官网为准 |
+| SiliconFlow | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V3` 等 | 模型 ID 以控制台为准 |
+| 本地 Ollama | `http://localhost:11434/v1` | `qwen3:8b` 等本地已拉取模型 | 建议通过本地 `server.mjs` 入口访问；本地模型 Key 可留空 |
+| 其他 | 任何 OpenAI Chat Completions 兼容入口 | 你的模型 ID | 需支持 `/chat/completions` 与 `messages`；不一定支持 JSON mode，页面会在服务商拒绝 `response_format` 时自动重试 |
+
+页面限制：原文 ≤ 30,000 字、摘要 ≤ 8,000 字、最多切分 20 句；每次“开始真实核查”通常是一次 Chat Completions 请求（失败参数回退时可能多一次无计费/少量计费的重试）。费用由你的模型服务商收取。模型名称与可用性会变，以服务商控制台为准。
+
+## 4. 为什么是这些设计
+
+| 设计 | 依据 / 假设 |
+|---|---|
+| 不展示泛泛的“AI 置信度”，显示具体缺口 | 大规模实验发现引用即使错误也会提高信任，而泛化的不确定高亮降低整体信任；具体、可核对的理由更可操作。[Li & Aral 2025（预印本）](https://arxiv.org/abs/2504.06435) |
+| 强证据保持安静，弱证据局部提示 | 提醒太频繁会产生“狼来了”；所以评估同时看弱证据检出与强证据误报，而非只追提醒数量。 |
+| “没报告”不是“错误” | 科学证据里大量陈述是范围问题、缺失问题，不是二值真假。UI 与 Prompt 使用 `NOT_REPORTED` / `UNCERTAIN`，避免污名化。 |
+| AI 给的引文要逐字校验，未命中就降级 | LLM 可能改写/拼接引文，甚至用模型自己的总结当证据；存在性校验是最低成本的护栏。 |
+| 提醒是“初筛”，不是终审 | 原文提取、语义支持判断、跨论文冲突都可能出错；保留人的判断、导出数据、评估校准。 |
+
+## 5. 仓库地图
+
+| 路径 | 内容 |
+|---|---|
+| [index.html](index.html) / [styles.css](styles.css) / [app.js](app.js) | 零构建依赖的完整前端；`app.js` 内含演示数据、真实 API 调用、校验与界面逻辑 |
+| [server.mjs](server.mjs) | 零依赖静态服务 + loopback 本地代理 |
+| [prompts/sufficiency_check.md](prompts/sufficiency_check.md) | 页面实际使用的 system prompt / user 模板及降级规则 |
+| [docs/01_公司与竞品研究.md](docs/01_公司与竞品研究.md) | **先查资料**：深势 / 玻尔公开事实、招聘题解读、Consensus / scite、8 个 GitHub 开源项目与 1 个 EMNLP 研究 demo |
+| [docs/02_产品方案.md](docs/02_产品方案.md) | **详细产品方案**：五态、交互、嵌入玻尔路径、Prompt 设计、8 周路线、风险 |
+| [docs/03_评估方案与访谈提纲.md](docs/03_评估方案与访谈提纲.md) | **怎样判断提示有效**：访谈提纲、金标标注、指标公式、随机对照、样本量推演、上线监测 |
+| [docs/04_HR回复与面试讲述.md](docs/04_HR回复与面试讲述.md) | 可直接改用的 HR 回复、60 秒 / 3 分钟讲述、追问回应、发送前自查 |
+| [tests/](tests) | Playwright + 本地 OpenAI-compatible 测试替身的端到端测试；不依赖真实付费 API |
+| [assets/](assets) | 1440px 截图（非概念插画，均由页面实际渲染） |
+
+## 6. 运行测试（可复现）
+
+```bash
+npm install                 # 只安装 devDependency: playwright-core
+npm test                    # 自动启动隔离端口的 app + mock provider，跑 17 项 E2E 检查后关闭
+```
+
+测试要求本机有 Chrome（默认 `C:/Program Files/Google/Chrome/Application/chrome.exe`，可用 `CHROME_PATH` 覆盖）。测试覆盖：
+
+- 内置样例渲染、点击切换、聚焦模式、原文弹层、核对保存；
+- 评估视图三层完整出现；
+- 错误 API Key 的可读 401 提示；
+- 真实调用形状：浏览器 → 本地代理 → OpenAI-compatible `/v1/chat/completions` → mock → 结构化渲染；
+- 模拟 GitHub Pages 的浏览器直连（无本地代理）路径，验证 CORS 可用时的真实请求；
+- 模型返回引文逐字命中与未命中自动降级；
+- 服务商拒绝 `response_format` 时自动去掉参数重试；
+- 导出 JSON 不含 API Key；移动端 390px 无横向溢出、无 JS 异常。
+
+**验证边界**：仓库没有提供任何真实付费服务商密钥，因此自动测试使用的是本地 OpenAI-compatible 模拟服务；GitHub Pages 对真实服务商的连通性取决于该服务商当时的跨域策略、模型名和账户权限。填自己的 Key 后即可进行真实调用。
+
+## 7. 已知限制与下一步
+
+- 仅支持粘贴文本，不解析 PDF 版面/图表/补充材料，也不连数据库；引用位置由模型标注，可能有误。
+- 单次 LLM 调用做全部判断，可能漏句/误判/过度保守；原型已有漏句标 `UNCERTAIN`、引文逐字校验、自动降级等工程护栏，但不等于科学充分性已被验证。
+- 没有真人实验与专家金标结果；评估页里的门槛是**待预注册的建议**，不是成绩。
+- “未标记 ≠ 已验证”：当前只从给定文本找缺口，不保证全文所有结论都被审过；生产化需显示材料覆盖范围、增加独立 verifier、数字/单位检查、领域校准与跨论文冲突层。
+- 浏览器端 API Key 属于客户端密钥；共享电脑/不可信脚本环境有风险。生产环境应使用短期、权限受限的服务端代发，而不是把长期密钥放前端。
+- 这个原型不是深势 / 玻尔官方产品，也不应被当作科研事实的最终裁判。
+
+## 8. 许可
+
+代码以 [MIT License](LICENSE) 发布；文档与内置虚构样例用于作品集展示。转载引用外部资料请保留原始链接与署名；第三方商标归各自权利人。
