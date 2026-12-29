@@ -1,0 +1,39 @@
+{
+  "name": "dsh-evidence-lens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Evidence Lens for DSH — direct DOCX/PDF reading, citation mapping, and AI evidence-sufficiency audits.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "docs",
+    "package.json"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4",
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node tests/smoke.mjs"
+  },
+  "dependencies": {
+    "jszip": "3.10.1",
+    "pdfjs-dist": "5.4.296"
+  }
+}

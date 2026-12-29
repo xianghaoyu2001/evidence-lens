@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Evidence Lens",
+    "description": "Reads DOCX/PDF manuscripts directly (abstract, body, references, in-text citation mapping) and audits an AI summary sentence by sentence. Tools: evidence_lens_read_document, evidence_lens_extract_citations, evidence_lens_summarize_document, evidence_lens_audit_document. The audit uses the configured DSH LLM route and writes only local reports; quote spans are checked verbatim, but model verdicts are still fallible and require researcher judgement."
+  }
+}

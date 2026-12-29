@@ -12,11 +12,11 @@
     verdicts: "evidence-lens-verdicts-v1"
   };
 
-  const MAX_SOURCE_CHARS = 30000;
-  const MAX_SUMMARY_CHARS = 8000;
+  const MAX_SOURCE_CHARS = 80000;
+  const MAX_SUMMARY_CHARS = 12000;
   const MAX_CLAIMS = 20;
   const REQUEST_TIMEOUT_MS = 180000;
-  const PROMPT_VERSION = "evidence-lens-sufficiency-1.0";
+  const PROMPT_VERSION = "evidence-lens-sufficiency-1.1";
 
   const STATUS_META = {
     supported: {
@@ -1113,10 +1113,10 @@
 
   function updateCounters() {
     const sourceLength = countChars(dom.sourceText.value);
-    dom.sourceCount.textContent = `${sourceLength} 字`;
+    dom.sourceCount.textContent = `${sourceLength.toLocaleString("zh-CN")} 字 · 上限 ${MAX_SOURCE_CHARS.toLocaleString("zh-CN")} 字`;
     dom.sourceCount.style.color = sourceLength > MAX_SOURCE_CHARS ? "var(--coral-deep)" : "";
     const sentences = splitSummary(dom.summaryText.value).length;
-    dom.summaryCount.textContent = `${sentences} 句`;
+    dom.summaryCount.textContent = `${sentences} 句 · 上限 ${MAX_CLAIMS} 句`;
     dom.summaryCount.style.color = sentences > MAX_CLAIMS ? "var(--coral-deep)" : "";
     dom.runAuditButton.disabled = state.running;
   }
@@ -1243,12 +1243,14 @@
       "2. 对 SUPPORTED、PARTIAL、CONTRADICTED，必须至少提供一条 evidence；evidence.quote 必须是 SOURCE 中逐字连续的原文片段，直接复制，不改写、不省略、不加省略号、不拼接不相邻句子。最好是一句完整原文。",
       "3. 对 NOT_REPORTED，尽量引用原文中能显示其范围限制、随访止点或‘未测量’的原句作为证据；若确实没有这样的句子，evidence 可为空数组。",
       "4. 不要编造引文。若你不能提供可在 SOURCE 中逐字找到的引文，就把状态设为 UNCERTAIN。",
+      "4a. 严格区分‘方向一致’与‘整句话被支持’。如果摘要把仅在全部影片、全部样本或另一分析集上得到的结果，写成只在某个较小子集/条件下成立或同样成立，这是范围错配，必须标 PARTIAL（即使大方向一致）。只要 explanation 指出这类限定被改变，或 truth-condition 相关的 atom 为 warn/gap，就不得标 SUPPORTED。warn 只能用于不影响本句真值的使用边界。",
+      "4b. 检查术语的学科含义。例如 subcortical 应译为‘皮层下’，不是‘皮下’；把关键结构/机制/指标译成不同概念并改变含义时，不得判 SUPPORTED。",
       "5. headline：一句简短中文判断，不超过 26 个汉字，点出这条的核心问题或结论。",
       "6. explanation：1–3 句中文，说明原文报告了什么、摘要多说了什么或为何足够。",
       "7. atoms：2–5 个对象，把主张拆成可核查的要素。label 用 2–6 个汉字（如 研究对象、时间窗、结局、对照、效应量、机制、推荐强度）。value 写核心内容或缺口（尽量不超过 28 个汉字）。state 只能是 ok（与原文一致）、gap（缺失/超出范围）、warn（需要读者注意的边界）。所有输出用简体中文，保留原文专有名词。",
       "8. rewrite：不超过 70 个汉字。若证据不足，给出只包含 SOURCE 能支持范围的保守改写，并点明不能确定的部分；若 SUPPORTED，则说明如何准确使用这句话以及要保留的边界。",
       "9. overall：不超过 80 个汉字，概括本次核查，提醒这是给定材料内的证据检查，不是对科学真理的终审。",
-      "10. 只输出一个合法的 JSON 对象。不要 Markdown 代码块、不要注释、不要 JSON 之外的文字。",
+      "10. overall 必须与逐条状态一致：如果 overall 说‘个别句子需注意范围边界’，对应的 claim 就不能是 SUPPORTED，而应是 PARTIAL/NOT_REPORTED。只输出一个合法的 JSON 对象，不要 Markdown 代码块、不要注释、不要 JSON 之外的文字。",
       "",
       "JSON 形状：",
       '{"overall":"……","claims":[{"index":1,"status":"SUPPORTED|PARTIAL|NOT_REPORTED|CONTRADICTED|UNCERTAIN","headline":"……","explanation":"……","atoms":[{"label":"研究对象","value":"……","state":"ok|gap|warn"}],"evidence":[{"location":"原文中的章节/段落线索","quote":"逐字原文"}],"rewrite":"……"}]}'
@@ -1500,7 +1502,10 @@
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     const messages = buildAuditPrompt(source, sentences);
-    const maxTokens = Math.min(8192, Math.max(2048, 1100 + sentences.length * 620));
+    // Reasoning-capable providers (e.g. deepseek-flash) count hidden reasoning
+    // tokens toward max_tokens. A larger cap avoids cutting the JSON mid-object;
+    // providers only bill tokens actually generated.
+    const maxTokens = 16384;
 
     try {
       const response = await requestChat(config, messages, {
@@ -1508,6 +1513,12 @@
         maxTokens,
         signal: controller.signal
       });
+      if (response.finishReason === "length") {
+        throw new ApiFailure("模型输出达到本次 max_tokens 上限，核查 JSON 被截断，不会作为结果展示。请重试；若反复发生，请换用输出上限更高的模型。", {
+          code: "TRUNCATED",
+          detail: "finish_reason: length"
+        });
+      }
       dom.runProgressTitle.textContent = "模型已返回，正在核对引文是否逐字出现在原文中…";
       const parsed = parseModelJson(response.text);
       const normalized = postProcessResult(parsed, summary, source, { synthetic: false });

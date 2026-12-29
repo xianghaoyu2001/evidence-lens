@@ -1,0 +1,11 @@
+# Evidence Lens: direct manuscript reading + evidence-sufficiency tools.
+# The plugin defaults to the DSH LLM route below. Change provider/model here if
+# your profile exposes deepseek-flash under another pi-ai provider route.
+- insert:
+    - id: evidence-lens
+      name: 'dsh-evidence-lens'
+      config:
+        provider: deepseek-account
+        model: deepseek-flash
+        summaryMaxTokens: 8192
+        auditMaxTokens: 16384

@@ -1,7 +1,7 @@
 # 证据镜 Evidence Lens
 
 > **有引用，不等于有证据。**  
-> 一个可填入 API 真实运行的科研摘要证据充分性工作台：找出 AI 摘要中“原文未报告 / 范围被放大 / 机制未检验”的句子，并给出一套可证伪的验证方案。
+> 一个可填入 API 真实运行的科研摘要证据充分性工作台：找出 AI 摘要中“原文未报告 / 范围被放大 / 机制未检验”的句子，并给出一套可证伪的验证方案。现在也有 **DSH 插件 + tools**：Agent 可以直接读原始 DOCX / PDF（摘要、正文、参考文献与数字引文映射），自己生成摘要、核查并写报告。
 
 **在线体验：** <https://xianghaoyu2001.github.io/evidence-lens/>  
 **仓库：** <https://github.com/xianghaoyu2001/evidence-lens>
@@ -32,6 +32,23 @@
 - **移动端适配**、键盘可操作、弹层焦点循环、减少动效偏好支持。
 
 截图：[AI 核查台](assets/ai-workbench.png) ・ [评估蓝图（首屏）](assets/evaluation-viewport.png) ・ [完整评估蓝图](assets/evaluation-desktop.png)
+
+### 2.1 DSH 插件 + tools：把“粘贴文本”推进到可直接读 Word / PDF
+
+本仓库 [`plugin/`](plugin/README.md) 是一个已在本机 DSH `0.3.0-rc.4` 安装并验证的 Host 插件，注册四个 Agent 可直接调用的工具：
+
+- `evidence_lens_read_document`：直接读原始 `.docx` / `.pdf`，不要求先转 txt；返回题名、摘要、章节、参考文献、文中引文与未解析编号。
+- `evidence_lens_extract_citations`：建立数字引文 `[n]` → 参考文献 → 原句上下文的映射；支持保存完整 JSON。
+- `evidence_lens_summarize_document`：用当前 DSH 的 LLM 路由生成中文 AI 摘要。
+- `evidence_lens_audit_document`：一条命令完成 读原件 → 生成摘要（若未提供）→ 逐句证据核查 → 引文逐字校验/自动降级 → 写 Markdown + JSON 报告。
+
+**直接读取而非手动转换**：
+
+- `.docx` 由 `JSZip` 直接读 OOXML；Word 的上标数字引文（`w:vertAlign=superscript`）被保留为规范文本里的 `[n]`，再映射到 References 表。原文不改写。
+- `.pdf` 由 `pdfjs-dist` 读文本层并按坐标重建行与上标数字；对扫描件明确报错（不做 OCR 猜证据）。
+- 模型调用走 DSH 的 `llm` 服务（本 profile 使用 pi-ai 适配层与已配置的 `deepseek-flash` 路由）；插件自身不嵌入也不保存 API Key。
+
+详见 [`plugin/README.md`](plugin/README.md)。网页版仍是快速体验/粘贴入口，不具备读取本机任意文件的浏览器权限。
 
 ## 3. 立即运行
 
@@ -67,14 +84,14 @@ Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本�
 
 | 服务商示例 | Base URL | 模型 ID 示例 | 说明 |
 |---|---|---|---|
-| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 也支持填到 `/v1`；页面会自动拼 `/chat/completions` |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-flash`（或 `deepseek-chat`） | 也支持填到 `/v1`；页面会自动拼 `/chat/completions`。`deepseek-flash` 是推理模型，会消耗 completion tokens 作为思考预算 |
 | OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` 或你账户可用的模型 | 以你的控制台可用模型为准 |
 | OpenRouter | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` 或任意其在售模型 | 模型名需带厂商前缀，以官网为准 |
 | SiliconFlow | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V3` 等 | 模型 ID 以控制台为准 |
 | 本地 Ollama | `http://localhost:11434/v1` | `qwen3:8b` 等本地已拉取模型 | 建议通过本地 `server.mjs` 入口访问；本地模型 Key 可留空 |
 | 其他 | 任何 OpenAI Chat Completions 兼容入口 | 你的模型 ID | 需支持 `/chat/completions` 与 `messages`；不一定支持 JSON mode，页面会在服务商拒绝 `response_format` 时自动重试 |
 
-页面限制：原文 ≤ 30,000 字、摘要 ≤ 8,000 字、最多切分 20 句；每次“开始真实核查”通常是一次 Chat Completions 请求（失败参数回退时可能多一次无计费/少量计费的重试）。费用由你的模型服务商收取。模型名称与可用性会变，以服务商控制台为准。
+页面限制：原文 ≤ 80,000 字、摘要 ≤ 12,000 字、最多切分 20 个句段；每次“开始真实核查”通常是一次 Chat Completions 请求（单次 max_tokens = 16384，以容纳推理模型的思考 token 与结构化 JSON；失败参数回退时可能多一次请求）。费用由你的模型服务商收取。模型名称与可用性会变，以服务商控制台为准。
 
 ## 4. 为什么是这些设计
 
@@ -93,6 +110,7 @@ Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本�
 | [index.html](index.html) / [styles.css](styles.css) / [app.js](app.js) | 零构建依赖的完整前端；`app.js` 内含演示数据、真实 API 调用、校验与界面逻辑 |
 | [server.mjs](server.mjs) | 零依赖静态服务 + loopback 本地代理 |
 | [prompts/sufficiency_check.md](prompts/sufficiency_check.md) | 页面实际使用的 system prompt / user 模板及降级规则 |
+| [plugin/README.md](plugin/README.md) · [plugin/](plugin) | **DSH Host 插件**：直接 DOCX/PDF 读取、参考文献/引文映射、摘要生成、证据核查四工具；自带离线 smoke test |
 | [docs/01_公司与竞品研究.md](docs/01_公司与竞品研究.md) | **先查资料**：深势 / 玻尔公开事实、招聘题解读、Consensus / scite、8 个 GitHub 开源项目与 1 个 EMNLP 研究 demo |
 | [docs/02_产品方案.md](docs/02_产品方案.md) | **详细产品方案**：五态、交互、嵌入玻尔路径、Prompt 设计、8 周路线、风险 |
 | [docs/03_评估方案与访谈提纲.md](docs/03_评估方案与访谈提纲.md) | **怎样判断提示有效**：访谈提纲、金标标注、指标公式、随机对照、样本量推演、上线监测 |
@@ -105,6 +123,8 @@ Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本�
 ```bash
 npm install                 # 只安装 devDependency: playwright-core
 npm test                    # 自动启动隔离端口的 app + mock provider，跑 17 项 E2E 检查后关闭
+
+cd plugin && npm install && npm test   # DSH 插件：DOCX 直读、引文映射、假 LLM 的完整 audit + 降级
 ```
 
 测试要求本机有 Chrome（默认 `C:/Program Files/Google/Chrome/Application/chrome.exe`，可用 `CHROME_PATH` 覆盖）。测试覆盖：
@@ -118,11 +138,11 @@ npm test                    # 自动启动隔离端口的 app + mock provider，
 - 服务商拒绝 `response_format` 时自动去掉参数重试；
 - 导出 JSON 不含 API Key；移动端 390px 无横向溢出、无 JS 异常。
 
-**验证边界**：仓库没有提供任何真实付费服务商密钥，因此自动测试使用的是本地 OpenAI-compatible 模拟服务；GitHub Pages 对真实服务商的连通性取决于该服务商当时的跨域策略、模型名和账户权限。填自己的 Key 后即可进行真实调用。
+**验证边界**：仓库没有提供任何真实付费服务商密钥，因此自动测试使用的是本地 OpenAI-compatible 模拟服务。开发过程中另用一份未公开手稿和真实 `deepseek-flash` 接口做过本地实测：测试样本未随仓库分发，结果只是单例调试，不是对照实验或效果证明。GitHub Pages 对真实服务商的连通性取决于该服务商当时的跨域策略、模型名和账户权限。填自己的 Key 后即可进行真实调用。
 
 ## 7. 已知限制与下一步
 
-- 仅支持粘贴文本，不解析 PDF 版面/图表/补充材料，也不连数据库；引用位置由模型标注，可能有误。
+- 网页版仅支持粘贴文本；直接读取 DOCX/PDF 的能力在 DSH 插件中。两者都不解析图表/补充材料为图像或结构化数据；PDF 版面/公式引起的引文识别缺口会作为警告返回，引用位置由模型标注，可能有误。
 - 单次 LLM 调用做全部判断，可能漏句/误判/过度保守；原型已有漏句标 `UNCERTAIN`、引文逐字校验、自动降级等工程护栏，但不等于科学充分性已被验证。
 - 没有真人实验与专家金标结果；评估页里的门槛是**待预注册的建议**，不是成绩。
 - “未标记 ≠ 已验证”：当前只从给定文本找缺口，不保证全文所有结论都被审过；生产化需显示材料覆盖范围、增加独立 verifier、数字/单位检查、领域校准与跨论文冲突层。

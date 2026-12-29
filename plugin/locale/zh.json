@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "证据镜 Evidence Lens",
+    "description": "直接读取 DOCX/PDF 原文（摘要、正文、参考文献与文中引文映射），并对 AI 摘要逐句做证据充分性核查。工具：evidence_lens_read_document、evidence_lens_extract_citations、evidence_lens_summarize_document、evidence_lens_audit_document。核查调用 DSH 已配置的模型路由，只在本机写报告；引文会逐字校验，但模型判定仍可能有误，需研究者判断。"
+  }
+}
