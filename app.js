@@ -16,7 +16,7 @@
   const MAX_SUMMARY_CHARS = 12000;
   const MAX_CLAIMS = 20;
   const REQUEST_TIMEOUT_MS = 180000;
-  const PROMPT_VERSION = "evidence-lens-sufficiency-1.1";
+  const PROMPT_VERSION = "evidence-lens-sufficiency-1.2";
 
   const STATUS_META = {
     supported: {
@@ -27,14 +27,14 @@
       short: "原文直接支持"
     },
     partial: {
-      label: "证据不足",
+      label: "需核对原文",
       badge: "范围被放大",
       tone: "warn",
       symbol: "!",
       short: "部分支持，但结论被放大"
     },
     not_reported: {
-      label: "证据不足",
+      label: "需核对原文",
       badge: "原文未报告",
       tone: "warn",
       symbol: "!",
@@ -146,7 +146,7 @@
           { label: "研究设计", value: "12 周随机对照试验", state: "ok" },
           { label: "研究对象", value: "128 名 60–74 岁社区老年人", state: "ok" },
           { label: "结局变化", value: "步行组 PSQI 较基线下降 2.2 分", state: "ok" },
-          { label: "注意边界", value: "这是组内变化，不是与对照组的差值", state: "warn" }
+          { label: "适用范围", value: "这是组内变化，不是与对照组的差值", state: "warn" }
         ],
         evidence: [
           {
@@ -262,7 +262,7 @@
   const dom = {
     viewReader: $("#view-reader"),
     viewEval: $("#view-eval"),
-    modeButtons: $$(".mode-btn"),
+    modeButtons: $$(".mode-btn[data-view]"),
     apiPill: $("#openAiButton"),
     apiLed: $("#apiLed"),
     apiPillText: $("#apiPillText"),
@@ -280,6 +280,8 @@
     paperTitle: $("#paperTitle"),
     paperByline: $("#paperByline"),
     claimCountLabel: $("#claimCountLabel"),
+    triage: $("#triage"),
+    scopeText: $("#scopeText"),
     claims: $("#claims"),
     overallNote: $("#overallNote"),
     inspector: $("#inspector"),
@@ -665,7 +667,7 @@
       if (!rewrite) {
         rewrite =
           status === "supported"
-            ? "可以保留，但仍需注意研究人群、时间窗和结论强度的边界。"
+            ? "可以保留，但仍需注意研究人群、时间窗和结论强度的限定条件。"
             : "请先核查原文，并把表述限定在原文实际报告的对象、时间窗和结论强度内。";
       }
 
@@ -765,11 +767,45 @@
     const claims = state.result.claims;
     const counts = statusCounts(claims);
     const countParts = [`${counts.total} 条可核查主张`, `${counts.direct} 条有直接证据`];
-    if (counts.needs > 0) countParts.push(`${counts.needs} 条需核查`);
-    if (counts.unclear > 0) countParts.push(`${counts.unclear} 条无法判断`);
+    if (counts.needs > 0) countParts.push(`${counts.needs} 条需核对原文`);
+    if (counts.unclear > 0) countParts.push(`${counts.unclear} 条暂时无法判断`);
     dom.claimCountLabel.textContent = countParts.join(" · ");
     dom.focusCount.textContent = String(counts.needs + counts.unclear);
     dom.focusToggle.disabled = counts.needs + counts.unclear === 0;
+    dom.scopeText.textContent =
+      state.mode === "live"
+        ? `当前只核对本次粘贴的原文（${(state.runMeta?.sourceChars || 0).toLocaleString("zh-CN")} 字）与你提供的摘要句段。`
+        : "当前只核对内置演示的虚构原文与 5 条句段。";
+
+    const attentionClaims = claims.filter((claim) => claim.status !== "supported");
+    if (attentionClaims.length > 0) {
+      dom.triage.classList.remove("is-clear");
+      dom.triage.innerHTML = `
+        <div class="triage-head">
+          <span class="triage-kicker">读前先看</span>
+          <strong>${attentionClaims.length} 句先别直接抄</strong>
+        </div>
+        <div class="triage-list">
+          ${attentionClaims
+            .map((claim) => {
+              const meta = STATUS_META[claim.status] || STATUS_META.uncertain;
+              return `<button type="button" class="triage-chip triage-chip--${meta.tone}" data-claim="${claim.id}" title="${escapeHtml(claim.headline)}">
+                <span class="triage-no">${String(claim.index).padStart(2, "0")}</span>
+                <span>${escapeHtml(meta.badge)}</span>
+              </button>`;
+            })
+            .join("")}
+        </div>
+        <span class="triage-hint">点一下直接跳到理由</span>`;
+    } else {
+      dom.triage.classList.add("is-clear");
+      dom.triage.innerHTML = `
+        <div class="triage-head">
+          <span class="triage-kicker">读前先看</span>
+          <strong>AI 初筛未发现需核对的句段</strong>
+        </div>
+        <span class="triage-hint">这不代替你的阅读：未标记 ≠ 已核实。</span>`;
+    }
 
     dom.claims.innerHTML = claims
       .map((claim) => {
@@ -793,7 +829,7 @@
     dom.focusNote.hidden = !state.focusOnly;
     dom.focusToggle.querySelector("span:not(.focus-count)").textContent = state.focusOnly
       ? "查看完整摘要"
-      : "只看待核查";
+      : "只看需核对";
 
     const overall = state.result.overall || "";
     if (overall) {
@@ -827,13 +863,14 @@
         <div class="source-box${primaryEvidence.verified ? "" : " is-unverified"}">
           <div class="source-box-head">
             <span class="source-loc">${escapeHtml(primaryEvidence.location)}</span>
-            <span class="quote-check${primaryEvidence.verified ? "" : " is-bad"}">${primaryEvidence.verified ? "已逐字命中给定原文" : "未逐字命中原文"}</span>
+            <span class="quote-check${primaryEvidence.verified ? "" : " is-bad"}">${primaryEvidence.verified ? "原文确有这句" : "未逐字命中原文"}</span>
           </div>
           <blockquote class="source-quote">${escapeHtml(primaryEvidence.quote)}</blockquote>
           <div class="source-actions">
             <button type="button" class="btn-source" data-action="open-source" data-claim="${claim.id}">打开原文上下文 <span aria-hidden="true">↗</span></button>
             <span class="source-count-note">${claim.evidence.length} 条原文线索 · ${verifiedCount} 条逐字命中</span>
           </div>
+          ${primaryEvidence.verified ? '<p class="source-caveat">出处命中 ≠ 整句被证实：逐字核对只确认原文有这句话，不判断它是否支持全部主张。</p>' : ""}
         </div>`
       : `
         <div class="source-box${claim.status === "uncertain" ? " is-unverified" : ""}">
@@ -844,7 +881,7 @@
           <p class="empty-quote">${
             claim.status === "not_reported"
               ? "模型判断给定原文没有报告这一主张，但没有返回可用于对照的原文限制句。请人工确认原文范围。"
-              : "模型没有给出能在给定原文中逐字定位的引文。请把它当作待核查线索，而不是已证实的结论。"
+              : "模型没有给出能在给定原文中逐字定位的引文。请把它当作待核对的线索，而不是已证实的结论。"
           }</p>
         </div>`;
 
@@ -866,9 +903,9 @@
 
     const savedVerdictLabel = VERDICTS.find((v) => v.key === savedVerdict)?.label || "";
     const isSupported = claim.status === "supported";
-    const boundaryCopy = isSupported
+    const scopeCopy = isSupported
       ? "“有直接证据”只表示给定原文能支持这句摘要，不代表整篇论文质量，也不代表结论可外推至其他人群或时间窗。"
-      : "“需核查”表示当前给定原文不足以支持这句，不等于它一定是错的。也可能是材料节选不全，或它本身是一个尚待检验的假设。";
+      : "“需核对原文”表示当前给定原文不足以支持这句，不等于它一定是错的，也不代表论文质量差。也可能是材料节选不全，或它本身是一个尚待检验的假设。";
 
     dom.inspector.innerHTML = `
       <div class="inspector-band" data-big="${meta.tone === "ok" ? "✓" : meta.tone === "neutral" ? "?" : "!"}">
@@ -903,11 +940,14 @@
         </section>
 
         <div class="rewrite-box${isSupported ? "" : " is-warning"}">
-          <p class="rewrite-label">${isSupported ? "可以怎么用才准确" : "可以怎么说才不过界"}</p>
+          <div class="rewrite-head">
+            <p class="rewrite-label">${isSupported ? "可以怎么用才准确" : "可以怎么说才不夸大原文"}</p>
+            <button type="button" class="copy-rewrite" data-action="copy-rewrite">复制改写</button>
+          </div>
           <p class="rewrite-text">${escapeHtml(claim.rewrite)}</p>
         </div>
 
-        <p class="epistemic-note"><b>边界</b><span>${boundaryCopy}</span></p>
+        <p class="epistemic-note"><b>提醒</b><span>${scopeCopy}</span></p>
 
         <section class="feedback" aria-label="记录你的核对结果">
           <p class="feedback-title"><span>你核对后认为：</span><small>可选 · 仅用于本机演示</small></p>
@@ -941,7 +981,7 @@
     dom.focusNote.hidden = !state.focusOnly;
     dom.focusToggle.querySelector("span:not(.focus-count)").textContent = state.focusOnly
       ? "查看完整摘要"
-      : "只看待核查";
+      : "只看需核对";
   }
 
   function showToast(message, duration = 3400) {
@@ -976,7 +1016,7 @@
           <div class="source-quote-card${ev.verified ? " is-verified" : " is-warning"}">
             <div class="source-modal-meta">
               <span>${escapeHtml(ev.location)}</span>
-              <span class="${ev.verified ? "verified-ok" : "verified-bad"}">${ev.verified ? "✓ 已逐字命中给定原文" : "! 未在给定原文中逐字找到"}</span>
+              <span class="${ev.verified ? "verified-ok" : "verified-bad"}">${ev.verified ? "✓ 原文确有这句（逐字命中）" : "! 未在给定原文中逐字找到"}</span>
             </div>
             <blockquote class="source-quote">${escapeHtml(ev.quote)}</blockquote>
           </div>`
@@ -1204,7 +1244,7 @@
       markInvalid(dom.sourceText, true);
     }
     if (!summary) {
-      problems.push("请粘贴待核查的 AI 摘要。");
+      problems.push("请粘贴需要核对的 AI 摘要。");
       markInvalid(dom.summaryText, true);
     } else if (summary.length > MAX_SUMMARY_CHARS) {
       problems.push(`AI 摘要有 ${summary.length} 字，超过单次上限 ${MAX_SUMMARY_CHARS} 字。请先核查最关心的一段。`);
@@ -1243,14 +1283,14 @@
       "2. 对 SUPPORTED、PARTIAL、CONTRADICTED，必须至少提供一条 evidence；evidence.quote 必须是 SOURCE 中逐字连续的原文片段，直接复制，不改写、不省略、不加省略号、不拼接不相邻句子。最好是一句完整原文。",
       "3. 对 NOT_REPORTED，尽量引用原文中能显示其范围限制、随访止点或‘未测量’的原句作为证据；若确实没有这样的句子，evidence 可为空数组。",
       "4. 不要编造引文。若你不能提供可在 SOURCE 中逐字找到的引文，就把状态设为 UNCERTAIN。",
-      "4a. 严格区分‘方向一致’与‘整句话被支持’。如果摘要把仅在全部影片、全部样本或另一分析集上得到的结果，写成只在某个较小子集/条件下成立或同样成立，这是范围错配，必须标 PARTIAL（即使大方向一致）。只要 explanation 指出这类限定被改变，或 truth-condition 相关的 atom 为 warn/gap，就不得标 SUPPORTED。warn 只能用于不影响本句真值的使用边界。",
+      "4a. 严格区分‘方向一致’与‘整句话被支持’。如果摘要把仅在全部影片、全部样本或另一分析集上得到的结果，写成只在某个较小子集/条件下成立或同样成立，这是范围错配，必须标 PARTIAL（即使大方向一致）。只要 explanation 指出这类限定被改变，或 truth-condition 相关的 atom 为 warn/gap，就不得标 SUPPORTED。warn 只能用于不影响本句真值的表达限定。",
       "4b. 检查术语的学科含义。例如 subcortical 应译为‘皮层下’，不是‘皮下’；把关键结构/机制/指标译成不同概念并改变含义时，不得判 SUPPORTED。",
       "5. headline：一句简短中文判断，不超过 26 个汉字，点出这条的核心问题或结论。",
       "6. explanation：1–3 句中文，说明原文报告了什么、摘要多说了什么或为何足够。",
-      "7. atoms：2–5 个对象，把主张拆成可核查的要素。label 用 2–6 个汉字（如 研究对象、时间窗、结局、对照、效应量、机制、推荐强度）。value 写核心内容或缺口（尽量不超过 28 个汉字）。state 只能是 ok（与原文一致）、gap（缺失/超出范围）、warn（需要读者注意的边界）。所有输出用简体中文，保留原文专有名词。",
-      "8. rewrite：不超过 70 个汉字。若证据不足，给出只包含 SOURCE 能支持范围的保守改写，并点明不能确定的部分；若 SUPPORTED，则说明如何准确使用这句话以及要保留的边界。",
+      "7. atoms：2–5 个对象，把主张拆成可核查的要素。label 用 2–6 个汉字（如 研究对象、时间窗、结局、对照、效应量、机制、推荐强度）。value 写核心内容或缺口（尽量不超过 28 个汉字）。state 只能是 ok（与原文一致）、gap（缺失/超出范围）、warn（需要读者注意的限定）。所有输出用简体中文，保留原文专有名词。",
+      "8. rewrite：不超过 70 个汉字。若证据不足，给出只包含 SOURCE 能支持范围的保守改写，并点明不能确定的部分；若 SUPPORTED，则说明如何准确使用这句话以及要保留的限定。",
       "9. overall：不超过 80 个汉字，概括本次核查，提醒这是给定材料内的证据检查，不是对科学真理的终审。",
-      "10. overall 必须与逐条状态一致：如果 overall 说‘个别句子需注意范围边界’，对应的 claim 就不能是 SUPPORTED，而应是 PARTIAL/NOT_REPORTED。只输出一个合法的 JSON 对象，不要 Markdown 代码块、不要注释、不要 JSON 之外的文字。",
+      "10. overall 必须与逐条状态一致：如果 overall 说‘个别句子需注意范围限定’，对应的 claim 就不能是 SUPPORTED，而应是 PARTIAL/NOT_REPORTED。只输出一个合法的 JSON 对象，不要 Markdown 代码块、不要注释、不要 JSON 之外的文字。",
       "",
       "JSON 形状：",
       '{"overall":"……","claims":[{"index":1,"status":"SUPPORTED|PARTIAL|NOT_REPORTED|CONTRADICTED|UNCERTAIN","headline":"……","explanation":"……","atoms":[{"label":"研究对象","value":"……","state":"ok|gap|warn"}],"evidence":[{"location":"原文中的章节/段落线索","quote":"逐字原文"}],"rewrite":"……"}]}'
@@ -1533,6 +1573,8 @@
         model,
         endpoint: validation.endpoint,
         transport: state.transport,
+        sourceChars: source.length,
+        summaryChars: summary.length,
         elapsedMs,
         usage: response.usage,
         finishReason: response.finishReason,
@@ -1546,7 +1588,7 @@
       document.body.classList.remove("modal-open");
       state.activeModal = null;
       renderWorkbench();
-      const parts = [`核查完成：${counts.direct} 条直接支持`, `${counts.needs} 条需核查`];
+      const parts = [`核查完成：${counts.direct} 条直接支持`, `${counts.needs} 条需核对原文`];
       if (counts.unclear > 0) parts.push(`${counts.unclear} 条暂时无法判断`);
       showToast(parts.join(" · "), 4200);
       window.requestAnimationFrame(() => {
@@ -1644,6 +1686,11 @@
       state.lastFocusedClaim = button;
       selectClaim(button.dataset.claim);
     });
+    dom.triage.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-claim]");
+      if (!button) return;
+      selectClaim(button.dataset.claim);
+    });
 
     dom.focusToggle.addEventListener("click", () => toggleFocus());
     dom.showAllInline.addEventListener("click", () => toggleFocus(false));
@@ -1654,7 +1701,7 @@
       showToast("已恢复内置虚构示例");
     });
 
-    dom.inspector.addEventListener("click", (event) => {
+    dom.inspector.addEventListener("click", async (event) => {
       const verdictButton = event.target.closest(".verdict-btn");
       if (verdictButton) {
         const claimId = state.selectedId;
@@ -1670,6 +1717,33 @@
           const label = VERDICTS.find((v) => v.key === verdict)?.label || "";
           showToast(`已记录你的核对：${label}（仅保存在此浏览器）`, 2500);
         }
+        return;
+      }
+      const copyButton = event.target.closest('[data-action="copy-rewrite"]');
+      if (copyButton) {
+        const claim = state.result?.claims.find((c) => c.id === state.selectedId);
+        if (!claim) return;
+        let copied = false;
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(claim.rewrite);
+            copied = true;
+          }
+        } catch {
+          copied = false;
+        }
+        if (!copied) {
+          const helper = document.createElement("textarea");
+          helper.value = claim.rewrite;
+          helper.setAttribute("readonly", "");
+          helper.style.position = "fixed";
+          helper.style.opacity = "0";
+          document.body.appendChild(helper);
+          helper.select();
+          copied = document.execCommand("copy");
+          helper.remove();
+        }
+        showToast(copied ? "已复制这条改写，可直接放入笔记" : "复制失败：请选中改写文字手动复制", 2600);
         return;
       }
       const sourceButton = event.target.closest('[data-action="open-source"]');

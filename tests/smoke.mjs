@@ -12,7 +12,8 @@ await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 1000 },
-  acceptDownloads: true
+  acceptDownloads: true,
+  permissions: ["clipboard-read", "clipboard-write"]
 });
 const page = await context.newPage();
 const consoleErrors = [];
@@ -35,29 +36,39 @@ try {
   assert.equal(await page.locator(".claim").count(), 5, "demo should have 5 claims");
   assert.equal(await page.locator(".claim--supported").count(), 2);
   assert.equal(await page.locator(".claim--weak").count(), 3);
-  assert.match(await page.locator("#claimCountLabel").innerText(), /5 条可核查主张.*2 条有直接证据.*3 条需核查/);
+  assert.match(await page.locator("#claimCountLabel").innerText(), /5 条可核查主张.*2 条有直接证据.*3 条需核对原文/);
+  assert.equal(await page.locator("#triage .triage-chip").count(), 3, "triage should surface the three claims needing verification");
+  assert.match(await page.locator("#triage").innerText(), /3 句先别直接抄/);
+  assert.match(await page.locator(".scope-assurance").innerText(), /未标记 ≠ 已核实/);
+  assert.match(await page.locator(".scope-assurance").innerText(), /不评价论文质量/);
   assert.match(await page.locator("#modeLabel").innerText(), /内置演示数据/);
   assert.match(await page.locator("#inspector .band-title").innerText(), /原文未报告 6 个月随访/);
-  ok("内置示例：5 条主张、2 条直接支持、3 条需核查，默认定位第 3 条");
+  ok("内置示例：5 条主张、2 条直接支持、3 条需核对原文，默认定位第 3 条");
+  ok("读前先看：3 条需核对项可直接跳转；核查范围与“未标记 ≠ 已核实”常驻可见");
 
   await page.locator("#focusToggle").click();
   assert.equal(await page.locator("#focusToggle").getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#claims").evaluate((el) => el.classList.contains("is-focused")), true);
   await page.locator("#showAllInline").click();
   assert.equal(await page.locator("#focusToggle").getAttribute("aria-pressed"), "false");
-  ok("聚焦待核查 / 查看完整摘要切换");
+  ok("只看需核对 / 查看完整摘要切换");
 
   await page.locator('.claim[data-claim="c4"]').click();
   assert.match(await page.locator("#inspector .band-title").innerText(), /结论被放大/);
   assert.match(await page.locator("#inspector .claim-quote").innerText(), /一线非药物干预/);
-  assert.match(await page.locator("#inspector .quote-check").innerText(), /已逐字命中给定原文/);
+  assert.match(await page.locator("#inspector .quote-check").innerText(), /原文确有这句/);
+  assert.match(await page.locator("#inspector .source-caveat").innerText(), /出处命中 ≠ 整句被证实/);
+  const rewritten = await page.locator("#inspector .rewrite-text").innerText();
+  await page.locator('#inspector [data-action="copy-rewrite"]').click();
+  assert.match(await page.locator("#toast").innerText(), /已复制这条改写/);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), rewritten);
   await page.screenshot({ path: path.join(OUT, "reader-c4.png"), fullPage: false });
-  ok("点击主张可切换证据详情，直接支持/外推的区别可读");
+  ok("点击主张可切换证据详情；原文命中与整句支持分开；复制改写可用");
 
   await page.locator('#inspector [data-action="open-source"]').click();
   await page.locator("#sourceModal").waitFor({ state: "visible" });
   assert.equal(await page.locator("#sourceModal .source-quote-card").count(), 2);
-  assert.match(await page.locator("#sourceModalBody").innerText(), /已逐字命中给定原文/);
+  assert.match(await page.locator("#sourceModalBody").innerText(), /原文确有这句（逐字命中）/);
   await page.screenshot({ path: path.join(OUT, "source-modal.png"), fullPage: false });
   await page.keyboard.press("Escape");
   await page.locator("#sourceModal").waitFor({ state: "hidden" });
@@ -224,6 +235,22 @@ try {
   assert.match(await directPage.locator("#modeDetail").innerText(), /mock-direct/);
   await directContext.close();
   ok("浏览器直连路径（模拟 GitHub Pages）：跨域 mock 接口可完成真实核查");
+
+  const researchPage = await context.newPage();
+  await researchPage.goto(`${BASE}/research.html`, { waitUntil: "networkidle" });
+  assert.match(await researchPage.locator("h1").innerText(), /不是先做提醒/);
+  assert.equal(await researchPage.locator(".finding").count(), 4);
+  assert.equal(await researchPage.locator(".change-card").count(), 6);
+  assert.match(await researchPage.locator(".research-disclaimer").innerText(), /合成材料/);
+  assert.equal((await researchPage.locator("body").innerText()).includes("\u8fb9\u754c"), false, "banned wording must not be visible");
+  assert.ok((await researchPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1);
+  await researchPage.screenshot({ path: path.join(OUT, "research-desktop.png"), fullPage: true });
+  ok("用户研究页：公开来源 → 合成方法 → 4 个主题 → 6 条原型改动，明确标注非真实数据");
+  await researchPage.setViewportSize({ width: 390, height: 844 });
+  await researchPage.reload({ waitUntil: "networkidle" });
+  assert.ok((await researchPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1);
+  await researchPage.close();
+  ok("用户研究页移动端 390px：无横向溢出");
 
   const mobile = await context.newPage();
   await mobile.setViewportSize({ width: 390, height: 844 });

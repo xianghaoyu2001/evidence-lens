@@ -1,6 +1,6 @@
 {
   "name": "dsh-evidence-lens",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Evidence Lens for DSH — direct DOCX/PDF reading, citation mapping, and AI evidence-sufficiency audits.",
   "type": "module",

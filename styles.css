@@ -186,6 +186,7 @@ body.modal-open {
 }
 
 .mode-btn {
+  display: inline-block;
   border: 0;
   border-radius: 999px;
   padding: 8px 18px;
@@ -194,6 +195,7 @@ body.modal-open {
   font-size: 13px;
   line-height: 1.4;
   cursor: pointer;
+  text-decoration: none;
   white-space: nowrap;
   transition: color 180ms ease, background 180ms ease;
 }
@@ -844,8 +846,8 @@ body.modal-open {
 }
 
 .legend-warn {
-  color: var(--coral-deep);
-  background: var(--coral-soft);
+  color: #885919;
+  background: var(--amber-soft);
 }
 
 .focus-note {
@@ -870,6 +872,151 @@ body.modal-open {
   background: transparent;
   font-size: inherit;
   cursor: pointer;
+}
+
+/* v1.2 / research-driven: triage list and a persistent scope statement. */
+.triage-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 12px 0 9px;
+  padding: 12px 14px;
+  border: 1px solid #e6d5b5;
+  border-radius: 13px;
+  background: linear-gradient(120deg, #fff8e9, #fbf3e3 68%, #f7eedc);
+}
+
+.triage-panel.is-clear {
+  border-color: #cddfd4;
+  background: var(--green-wash);
+}
+
+.triage-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex: 0 0 auto;
+}
+
+.triage-kicker {
+  color: var(--amber);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.triage-panel.is-clear .triage-kicker {
+  color: var(--green-deep);
+}
+
+.triage-head strong {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.triage-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.triage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #dbc7a2;
+  border-radius: 999px;
+  padding: 3px 10px 3px 4px;
+  color: #714c18;
+  background: #fffdf6;
+  font-size: 10px;
+  line-height: 1.55;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.triage-chip:hover {
+  border-color: var(--amber);
+  background: #fff7e4;
+  transform: translateY(-1px);
+}
+
+.triage-chip--neutral {
+  color: #405d5e;
+  border-color: #bdcbc9;
+  background: #f7faf7;
+}
+
+.triage-chip--bad {
+  color: var(--red);
+  border-color: #d8a59d;
+  background: #fff4f0;
+}
+
+.triage-no {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  color: #fff9ee;
+  background: #a06b28;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1;
+}
+
+.triage-chip--neutral .triage-no {
+  background: #4f6e6e;
+}
+
+.triage-chip--bad .triage-no {
+  background: var(--red);
+}
+
+.triage-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.scope-assurance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 0 9px;
+  padding: 8px 11px;
+  border-left: 2px solid #c3b8a3;
+  background: linear-gradient(90deg, rgba(238, 232, 217, 0.72), rgba(238, 232, 217, 0));
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.scope-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid #c7bca7;
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.scope-strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.scope-tail {
+  color: var(--muted);
 }
 
 .text-btn:hover {
@@ -912,8 +1059,8 @@ body.modal-open {
 }
 
 .claim--weak.is-selected {
-  background: var(--coral-wash);
-  box-shadow: inset 0 0 0 1px rgba(219, 108, 73, 0.24);
+  background: #fbf3e3;
+  box-shadow: inset 0 0 0 1px rgba(164, 120, 57, 0.24);
 }
 
 .claim-mark {
@@ -941,8 +1088,8 @@ body.modal-open {
 
 .claim--partial .claim-mark,
 .claim--not_reported .claim-mark {
-  color: var(--coral-deep);
-  background: var(--coral-soft);
+  color: #885919;
+  background: var(--amber-soft);
 }
 
 .claim--contradicted .claim-mark {
@@ -966,7 +1113,7 @@ body.modal-open {
 .claim--weak .claim-text {
   text-decoration-line: underline;
   text-decoration-style: wavy;
-  text-decoration-color: rgba(181, 77, 49, 0.62);
+  text-decoration-color: rgba(153, 104, 33, 0.68);
   text-decoration-thickness: 1.1px;
   text-underline-offset: 7px;
 }
@@ -1020,9 +1167,9 @@ body.modal-open {
 }
 
 .claim--weak .claim-tail {
-  color: var(--coral-ink);
-  border-color: rgba(219, 108, 73, 0.3);
-  background: rgba(250, 231, 219, 0.56);
+  color: #79501b;
+  border-color: rgba(153, 104, 33, 0.28);
+  background: rgba(246, 235, 207, 0.7);
 }
 
 .claim--supported .claim-tail {
@@ -1117,7 +1264,7 @@ body.modal-open {
 }
 
 .inspector[data-tone="warn"] .inspector-band {
-  background: #9c452f;
+  background: #8a5d20;
 }
 
 .inspector[data-tone="bad"] .inspector-band {
@@ -1240,6 +1387,10 @@ body.modal-open {
 .inspector[data-tone="warn"] .claim-quote,
 .inspector[data-tone="bad"] .claim-quote {
   border-left-color: var(--coral);
+}
+
+.inspector[data-tone="warn"] .claim-quote {
+  border-left-color: #a36c26;
 }
 
 .explain-copy {
@@ -1421,6 +1572,13 @@ body.modal-open {
   font-size: 9px;
 }
 
+.source-caveat {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.65;
+}
+
 .rewrite-box {
   position: relative;
   margin-top: 2px;
@@ -1449,6 +1607,46 @@ body.modal-open {
 
 .rewrite-box.is-warning .rewrite-label {
   color: var(--amber);
+}
+
+.rewrite-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+
+.rewrite-head .rewrite-label {
+  margin-bottom: 0;
+}
+
+.copy-rewrite {
+  flex: 0 0 auto;
+  border: 1px solid rgba(40, 105, 86, 0.28);
+  border-radius: 999px;
+  padding: 2px 9px;
+  color: var(--green-deep);
+  background: rgba(255, 253, 247, 0.56);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.65;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.copy-rewrite:hover {
+  background: #fffdf7;
+  border-color: var(--green);
+}
+
+.rewrite-box.is-warning .copy-rewrite {
+  color: #6e4b18;
+  border-color: rgba(136, 89, 25, 0.25);
+}
+
+.rewrite-box.is-warning .copy-rewrite:hover {
+  border-color: var(--amber);
 }
 
 .rewrite-text {

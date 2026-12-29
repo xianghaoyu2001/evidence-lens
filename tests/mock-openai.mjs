@@ -73,7 +73,7 @@ function buildResult(payload) {
         atoms: [
           { label: "研究对象", value: "128 名 60–74 岁社区老年人", state: "ok" },
           { label: "结局", value: "步行组 PSQI 下降 2.2 分", state: "ok" },
-          { label: "注意边界", value: "这是组内变化，不是组间差值", state: "warn" }
+          { label: "适用范围", value: "这是组内变化，不是组间差值", state: "warn" }
         ],
         evidence: [
           {

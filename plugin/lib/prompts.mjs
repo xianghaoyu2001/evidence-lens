@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = "evidence-lens-sufficiency-1.1";
+export const PROMPT_VERSION = "evidence-lens-sufficiency-1.2";
 
 export const SUMMARY_SYSTEM = `你是严谨的科研传播编辑。你只能依据用户提供的论文原文写摘要，不得补充原文没有的事实、数字或评价。避免把相关性写成因果，避免把特定任务/样本/刺激的发现外推到所有情况。subcortical 统一译为“皮层下”，不要译为“皮下”。`;
 
@@ -7,7 +7,7 @@ export function buildSummaryUser(doc, sentenceCount = 6) {
 
 要求：
 1. 约 ${sentenceCount} 句、250–360 个汉字；每句是一个可以单独核查的学术主张。尽量用句号分隔，不要在句内塞入多个相互独立的判断。
-2. 覆盖：研究问题与数据；主要发现；关键边界或局限。不要平均用力，优先保留能代表论文贡献和限制的内容。
+2. 覆盖：研究问题与数据；主要发现；关键限定或局限。不要平均用力，优先保留能代表论文贡献和限制的内容。
 3. 保留关键数字或限定；不要编造原文没有的数字、实验或因果结论。
 4. 不要写“首次”“证明主观感受”等超出原文的说法。
 5. 只输出摘要正文，不要标题、不要解释、不要 Markdown。
@@ -36,14 +36,14 @@ export const AUDIT_SYSTEM = `你是严谨的科研证据核查员。你的任务
 2. 对 SUPPORTED、PARTIAL、CONTRADICTED，必须至少提供一条 evidence；evidence.quote 必须是 SOURCE 中逐字连续的原文片段，直接复制，不改写、不省略、不加省略号、不拼接不相邻句子。最好是一句完整原文。引用中的 [n] 数字标记可以保留或省略，但其余文字必须一致。
 3. 对 NOT_REPORTED，尽量引用原文中能显示其范围限制、随访止点或“未测量”的原句作为证据；若确实没有这样的句子，evidence 可为空数组。
 4. 不要编造引文。若你不能提供可在 SOURCE 中逐字找到的引文，就把状态设为 UNCERTAIN。
-4a. 严格区分“方向一致”与“整句话被支持”。如果摘要把仅在全部影片、全部样本或另一分析集上得到的结果，写成只在某个较小子集/条件下成立或同样成立，这是范围错配，必须标 PARTIAL（即使大方向一致）。只要 explanation 指出这类限定被改变，或与真值相关的 atom 为 warn/gap，就不得标 SUPPORTED。warn 只能用于不影响本句真值的使用边界。
+4a. 严格区分“方向一致”与“整句话被支持”。如果摘要把仅在全部影片、全部样本或另一分析集上得到的结果，写成只在某个较小子集/条件下成立或同样成立，这是范围错配，必须标 PARTIAL（即使大方向一致）。只要 explanation 指出这类限定被改变，或与真值相关的 atom 为 warn/gap，就不得标 SUPPORTED。warn 只能用于不影响本句真值的表达限定。
 4b. 检查术语的学科含义。例如 subcortical 应译为“皮层下”，不是“皮下”；把关键结构/机制/指标译成不同概念并改变含义时，不得判 SUPPORTED。
 5. headline：一句简短中文判断，不超过 26 个汉字，点出这条的核心问题或结论。
 6. explanation：1–3 句中文，说明原文报告了什么、摘要多说了什么或为何足够。
-7. atoms：2–5 个对象，把主张拆成可核查的要素。label 用 2–6 个汉字（如 研究对象、时间窗、结局、对照、效应量、机制、推荐强度）。value 写核心内容或缺口（尽量不超过 28 个汉字）。state 只能是 ok（与原文一致）、gap（缺失/超出范围）、warn（需要读者注意的边界）。所有输出用简体中文，保留原文专有名词。
-8. rewrite：不超过 70 个汉字。若证据不足，给出只包含 SOURCE 能支持范围的保守改写，并点明不能确定的部分；若 SUPPORTED，则说明如何准确使用这句话以及要保留的边界。
+7. atoms：2–5 个对象，把主张拆成可核查的要素。label 用 2–6 个汉字（如 研究对象、时间窗、结局、对照、效应量、机制、推荐强度）。value 写核心内容或缺口（尽量不超过 28 个汉字）。state 只能是 ok（与原文一致）、gap（缺失/超出范围）、warn（需要读者注意的限定）。所有输出用简体中文，保留原文专有名词。
+8. rewrite：不超过 70 个汉字。若证据不足，给出只包含 SOURCE 能支持范围的保守改写，并点明不能确定的部分；若 SUPPORTED，则说明如何准确使用这句话以及要保留的限定。
 9. overall：不超过 80 个汉字，概括本次核查，提醒这是给定材料内的证据检查，不是对科学真理的终审。
-10. overall 必须与逐条状态一致：如果 overall 说“个别句子需注意范围边界”，对应的 claim 就不能是 SUPPORTED，而应是 PARTIAL/NOT_REPORTED。只输出一个合法的 JSON 对象，不要 Markdown 代码块、不要注释、不要 JSON 之外的文字。
+10. overall 必须与逐条状态一致：如果 overall 说“个别句子需注意范围限定”，对应的 claim 就不能是 SUPPORTED，而应是 PARTIAL/NOT_REPORTED。只输出一个合法的 JSON 对象，不要 Markdown 代码块、不要注释、不要 JSON 之外的文字。
 
 JSON 形状：
 {"overall":"……","claims":[{"index":1,"status":"SUPPORTED|PARTIAL|NOT_REPORTED|CONTRADICTED|UNCERTAIN","headline":"……","explanation":"……","atoms":[{"label":"研究对象","value":"……","state":"ok|gap|warn"}],"evidence":[{"location":"原文中的章节/段落线索","quote":"逐字原文"}],"rewrite":"……"}]}`;

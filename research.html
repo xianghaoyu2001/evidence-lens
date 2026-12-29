@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="证据镜 Evidence Lens 的假想用户研究：从适当依赖研究、形成性访谈与任务走查，到原型的 v1.2 修改。合成数据，非真实受访者。">
+  <meta name="theme-color" content="#102f32">
+  <title>用户研究｜Evidence Lens 假想用户研究</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23102f32'/%3E%3Ccircle cx='24' cy='24' r='12' fill='none' stroke='%23f6f0e1' stroke-width='2.6'/%3E%3Ccircle cx='24' cy='24' r='4' fill='%23e7734f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="research.css">
+</head>
+<body class="research-page">
+  <a class="skip-link" href="#researchMain">跳到研究内容</a>
+
+  <header class="site-header research-header">
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="证据镜 Evidence Lens 首页">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" rx="14" fill="#f5efdf"/>
+          <circle cx="24" cy="24" r="12" fill="none" stroke="#102f32" stroke-width="2.6"/>
+          <circle cx="24" cy="24" r="4" fill="#d86542"/>
+          <path d="M24 5v7M24 36v7M5 24h7M36 24h7" stroke="#102f32" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-copy">
+          <strong>证据镜</strong>
+          <small>EVIDENCE LENS</small>
+        </span>
+      </a>
+
+      <nav class="mode-nav" aria-label="原型视图">
+        <a class="mode-btn mode-link" href="./">
+          读一份摘要
+        </a>
+        <a class="mode-btn mode-link" href="./#evaluate">
+          如何证明有效 <span class="nav-index">02</span>
+        </a>
+        <a class="mode-btn mode-link is-active" href="research.html" aria-current="page">
+          用户研究 <span class="nav-index">03</span>
+        </a>
+      </nav>
+
+      <div class="header-tools">
+        <span class="synthetic-header-chip">SYNTHETIC STUDY · 非真实受访者</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="researchMain">
+    <section class="research-hero" aria-labelledby="researchTitle">
+      <div class="research-wrap research-hero-grid">
+        <div>
+          <p class="research-eyebrow"><span></span> USER RESEARCH DOSSIER · 从零做一遍</p>
+          <h1 id="researchTitle">不是先做提醒，<br>是先弄清<span>人怎么信。</span></h1>
+          <p class="research-deck">一轮假想形成性研究：从读者怎样用 AI 摘要、怎样理解引用与提醒出发，再把发现变成原型的 v1.2 修改。</p>
+          <div class="research-disclaimer">
+            <strong>先说实话</strong>
+            <p>本页的 8 份访谈、6 人走查、引语和计数都是<strong>合成材料</strong>，用来演练研究设计，不是真实受访者证据。真实完成的是前面的模型/手稿技术实测与这里的公开资料检索。</p>
+          </div>
+        </div>
+        <aside class="research-protocol" aria-label="研究设计速览">
+          <div class="protocol-stamp">SYNTHETIC<br>STUDY</div>
+          <p class="protocol-kicker">STUDY AT A GLANCE</p>
+          <dl>
+            <div><dt>问题</dt><dd>读者何时、凭何线索相信 AI 摘要中的一句话？</dd></div>
+            <div><dt>立场</dt><dd>适当依赖，不是让人一律怀疑</dd></div>
+            <div><dt>材料</dt><dd><strong>合成</strong> 8 份访谈 · 2 轮 × 6 人走查</dd></div>
+            <div><dt>产出</dt><dd>4 个主题 → 6 条设计决策 → v1.2</dd></div>
+          </dl>
+          <a href="#method" class="protocol-link">看研究是怎样做出来的 <span aria-hidden="true">↓</span></a>
+        </aside>
+      </div>
+    </section>
+
+    <section class="research-section research-shift" aria-labelledby="shiftTitle">
+      <div class="research-wrap">
+        <div class="section-number">00 <span>研究视角的转向</span></div>
+        <div class="shift-grid">
+          <h2 id="shiftTitle">上一版问：<em>模型判得准不准？</em><br>用户研究先问：<em>读者下一步怎么做？</em></h2>
+          <div class="shift-copy">
+            <p>“有引用，不等于有证据”是对的，但仍从模型输出出发。用户研究把分析单位从一句判断，移到一个人的<strong>采信、核对、改写下笔</strong>。</p>
+            <p>所以成功标准不是提醒多、颜色醒目或满意度高，而是两条同时成立：<strong>不该信的不照单全收，该信的不被一律否定。</strong></p>
+            <p class="citation-inline">核心构念：appropriate reliance / overreliance、verification behavior、mental model〔1–4〕</p>
+          </div>
+        </div>
+        <div class="three-up question-cards" aria-label="三个研究问题">
+          <article><span>RQ 1 · 工作流</span><h3>摘要只是过渡，还是终点？</h3><p>它是否影响选读、记笔记、组会与开题？风险会在哪里留下？</p></article>
+          <article><span>RQ 2 · 心智模型</span><h3>什么线索让人觉得“可以信”？</h3><p>数字、流畅措辞、引用、绿色勾有无提醒，各自被理解成什么？</p></article>
+          <article><span>RQ 3 · 行动与代价</span><h3>提醒有没有让核查更省力？</h3><p>会不会改判断、打开原文、写出保守表述？还是有疲劳或误伤？</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="research-section research-sources" aria-labelledby="sourcesTitle">
+      <div class="research-wrap">
+        <div class="section-number">01 <span>先站在已有研究上</span></div>
+        <div class="section-intro">
+          <h2 id="sourcesTitle">真实文献给的是设计约束，<br>不是装饰性的“引用支持”。</h2>
+          <p>以下为公开来源中的真实研究或行业实践；我们把每条都翻译成了对本题的具体后果。<a href="#refs">完整来源 ↗</a></p>
+        </div>
+        <div class="source-mosaic">
+          <article class="source-card source-card--wide">
+            <div class="source-type">Microsoft Research · 2025</div>
+            <h3>适当依赖的三件事：现实心智模型、核查信号、降低核查成本</h3>
+            <p>Microsoft Research 回顾了针对 ChatGPT、Bing Chat、Copilot 等产品的多项内部研究，方法包括 artifact-based interviewing、非主持可用性测试、实验和线上内容分析。</p>
+            <blockquote>“The mere presence, variety, and formatting of cited sources added to users’ perception of the output’s trustworthiness.”</blockquote>
+            <p class="source-so-what"><strong>对本题：</strong>绿色“逐字命中”也可能增加过度信任。出处存在与整句被支持必须分开说；核查必须比翻整篇长文更省力。</p>
+            <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2025/03/Appropriate-Reliance-Lessons-Learned-Published-2025-3-3.pdf" target="_blank" rel="noreferrer">读报告 ↗</a>
+          </article>
+          <article class="source-card">
+            <div class="source-type">Buçinca et al. · CSCW 2021</div>
+            <h3>强制先思考能减少过度依赖，但主观体验更差</h3>
+            <p>N=199 的随机实验：cognitive forcing 减少过度依赖；但评价最低的恰是效果最好的设计，收益也更偏向愿意动脑的人。</p>
+            <p class="source-so-what"><strong>对本题：</strong>不能用“喜欢”作主要判据；“先自己判断再揭晓”是可测设计，要同时看负担和公平性。</p>
+            <a href="https://arxiv.org/abs/2102.09692" target="_blank" rel="noreferrer">读论文 ↗</a>
+          </article>
+          <article class="source-card">
+            <div class="source-type">Google PAIR Guidebook</div>
+            <h3>解释是为了理解，不是为了完整</h3>
+            <p>用电影推荐等具体场景练习：在决定发生时解释，简洁、分层展开；系统能做什么、会怎样错，要通过多个触点建立合理期待，并用可用性测试确认。</p>
+            <p class="source-so-what"><strong>对本题：</strong>默认只给“先看哪句、缺了什么”；想看的人再展开原子要素与原句，不铺模型推理全文。</p>
+            <a href="https://codelabs.developers.google.com/codelabs/pair-guidebook?hl=en" target="_blank" rel="noreferrer">看公开练习 ↗</a>
+          </article>
+          <article class="source-card source-card--tint">
+            <div class="source-type">NN/g · 方法指南</div>
+            <h3>先定“为什么”还是“有多少”，再选方法</h3>
+            <p>访谈、日记研究适合早期发现机制；任务型可用性测试改设计；对照实验回答效果。人们说出的态度常不同于实际行动。</p>
+            <p class="source-so-what"><strong>对本题：</strong>不拿 8 个假想访谈声称“多数用户”。先做定性生成假设，再用真人任务测行为。</p>
+            <a href="https://www.nngroup.com/articles/which-ux-research-methods/" target="_blank" rel="noreferrer">看方法地图 ↗</a>
+          </article>
+          <article class="source-card source-card--case">
+            <div class="source-type">NN/g · 真实案例 · 2026-05-08</div>
+            <h3>6 人远程测试 Qwen Agent：发现了入口与心智模型错位</h3>
+            <p>大多数首次使用者按外卖 App 的习惯找入口；有人点奶茶，却被自动发出“帮我点一碗面”。小样本不能给总体比例，却足以发现并定位这种错位。</p>
+            <p class="source-so-what"><strong>对本题：</strong>6 人的价值在于发现“没提醒=没问题”“需核查=结论错”这类误读，不在统计显著性。</p>
+            <a href="https://www.nngroup.com/articles/designing-ai-agents/" target="_blank" rel="noreferrer">读案例 ↗</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="research-section research-method" id="method" aria-labelledby="methodTitle">
+      <div class="research-wrap">
+        <div class="section-number">02 <span>假想研究怎么做</span></div>
+        <div class="section-intro">
+          <h2 id="methodTitle">方法有先后，不是把技能名都堆上。</h2>
+          <p>本轮练习取前期两步：生成性访谈与形成性任务走查。后续的日记、对照实验、上线监测是真实研究路线，不混成“已经做过”。</p>
+        </div>
+        <ol class="method-timeline">
+          <li class="is-done">
+            <span class="method-phase">生成性 · 本轮合成</span>
+            <h3>8 份 artifact-based 深访</h3>
+            <p>每位合成读者带一份近期 AI 摘要或笔记，先复述真实事件，再讲哪里信、哪里查。45–60 分钟；不先展示原型，避免把设计意图当作答案。</p>
+            <div class="method-tagrow"><span>关键事件</span><span>出声回想</span><span>分层目的抽样</span></div>
+          </li>
+          <li class="is-done">
+            <span class="method-phase">形成性 · 本轮合成</span>
+            <h3>两轮任务走查，每轮 6 个合成画像</h3>
+            <p>同一组材料含 2 条受支持、3 条需核对、1 条相反。先做无标记基线，再看 v1，再看 v1.2；记录选择、理由、是否打开原文与想要什么。</p>
+            <div class="method-tagrow"><span>有对有错</span><span>基线对照</span><span>迭代换人</span></div>
+          </li>
+          <li>
+            <span class="method-phase">真实研究下一步 · 日记</span>
+            <h3>5 个工作日，记录真实时刻</h3>
+            <p>不等回忆：当日简短记下“用 AI 摘要做了什么决定、有没有核查”。之后用具体日记做回访。用来发现一次实验看不到的重复与时间变化。</p>
+          </li>
+          <li>
+            <span class="method-phase">真实研究下一步 · 对照实验</span>
+            <h3>随机条件，看行为而不是点赞</h3>
+            <p>主要看错误采信、正确句误伤、判断准确性、时间与信任校准；预注册、随机化、材料平衡。满意度只作为代价指标。</p>
+          </li>
+          <li>
+            <span class="method-phase">上线之后</span>
+            <h3>日志 + 专家盲审小样本</h3>
+            <p>监测错误采信、正确拒绝、提示疲劳、点开原文后的行为；“点了提醒”不是北极星。</p>
+          </li>
+        </ol>
+        <div class="method-note">
+          <strong>本轮合成样本</strong>
+          <p>P01–P08 为虚构复合画像：心理学硕士生、神经科学博士生、材料学博士生、化学博士后、计算机硕士生、生物医学博士后、生命科学青年教师、环境科学博士生。AI 使用由少到多，任务含组会、综述、开题与教学指导。<b>不包含任何真实个人信息。</b></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="research-section research-findings" aria-labelledby="findingsTitle">
+      <div class="research-wrap">
+        <div class="section-number">03 <span>假想访谈里反复出现的四个信号</span></div>
+        <div class="section-intro">
+          <h2 id="findingsTitle">不是“用户想要更多提醒”，<br>而是四件不同的事。</h2>
+          <p>以下引语全部是合成的；它们用于生成设计假设，不能引用为真实用户原话。</p>
+        </div>
+
+        <article class="finding">
+          <div class="finding-index">01</div>
+          <div class="finding-main">
+            <div class="finding-head">
+              <h3>摘要是“下一步阅读的导航”，风险不止于直接引用</h3>
+              <span class="finding-tag">工作流</span>
+            </div>
+            <p>读者很少把整段摘要照抄进论文。他们用它决定精读哪几节、怎样建综述框架、记哪些卡片。未被支持的句子会先进入研究方向；即使后来没有逐字引用，影响已经发生。</p>
+            <div class="quote-pair">
+              <blockquote><span>P02 · 神经科学博士生</span>“我不会把摘要直接粘进论文。但我靠它决定哪几节值得看。如果范围被说大了，后面精读的方向就偏了。”</blockquote>
+              <blockquote><span>P06 · 生物医学博士后</span>“综述卡片里会有几句话。过两天回头看，有时分不清这是作者说的，还是 AI 帮我总结的。”</blockquote>
+            </div>
+            <p class="design-arrow"><span>设计含义</span> 在扫读、选读和记笔记的节点降低核查成本；先给最该停下来的句子，而不是等定稿时才问“能不能引用”。</p>
+          </div>
+        </article>
+
+        <article class="finding">
+          <div class="finding-index">02</div>
+          <div class="finding-main">
+            <div class="finding-head">
+              <h3>流畅度、具体数字与引文标记会被当成“质量信号”</h3>
+              <span class="finding-tag">心智模型</span>
+            </div>
+            <p>被追问之前，多数合成读者先主动提到“写得顺”“有小数点”“有 [1]”。这些线索让人感觉“已经有人核对”。这与 Microsoft 研究观察到的启发式一致：用户常把表面特征当作准确率线索。</p>
+            <div class="quote-pair">
+              <blockquote><span>P03 · 材料学博士生</span>“有几个精确到小数点的数，又有括号里的引用，看起来就是有人核对过。除非数字高得离谱，我一般不点。”</blockquote>
+              <blockquote><span>P05 · 计算机硕士生</span>“如果这句和我记得的文献相反，我才会去查；如果很顺，就根本没想起要查。”</blockquote>
+            </div>
+            <p class="design-arrow"><span>设计含义</span> 不显示虚假的总置信度；把“原文确有这句”与“整句是否被支持”分开写。只给来源不够，还要把缺的要素摆出来。</p>
+          </div>
+        </article>
+
+        <article class="finding">
+          <div class="finding-index">03</div>
+          <div class="finding-main">
+            <div class="finding-head">
+              <h3>“没提醒”会被当作通过，“需核对”容易被听成指责</h3>
+              <span class="finding-tag">信任与语气</span>
+            </div>
+            <p>界面没有说明“我只核对了你给的这一段”。于是有提醒=有问题，没提醒=没问题；而“证据不足”被听成“这篇论文很差/这句是错的”。警告铺得越满，越可能被读成工具在挑刺。</p>
+            <div class="quote-pair">
+              <blockquote><span>P01 · 应用心理硕士生</span>“没有标黄的句子，我当然默认没问题啊；不然标黄是干什么用的。”</blockquote>
+              <blockquote><span>P04 · 化学博士后</span>“半篇都是红色/警告，我会觉得是这篇论文质量很差，或这个工具太爱挑刺。看两次就不想开。”</blockquote>
+              <blockquote><span>P07 · 生命科学青年教师</span>“如果绿色勾上面写‘已验证’，我会真的很放心。它最好说清楚到底验证了什么。”</blockquote>
+            </div>
+            <p class="design-arrow"><span>设计含义</span> 主标签用下一步动作“需核对原文”；原因另写“原文未报告 / 范围被放大 / 与原文矛盾 / 暂时无法判断”。中性缺口用琥珀，只有与原文相反才用更强的红。常驻核查范围与“不评价论文质量”。</p>
+          </div>
+        </article>
+
+        <article class="finding">
+          <div class="finding-index">04</div>
+          <div class="finding-main">
+            <div class="finding-head">
+              <h3>核查成本太高：读者要的是缺什么 + 我能怎么写</h3>
+              <span class="finding-tag">行动</span>
+            </div>
+            <p>读者说“我会查”不等于真的会在一整篇 PDF 里逐句找。他们想要的是先看哪几句、缺的是时间窗还是样本、以及能直接放回笔记的改写。Microsoft 报告同样提到：来源链接到长文时，核查负担会上升，表现反而下降。</p>
+            <div class="quote-pair">
+              <blockquote><span>P08 · 环境科学博士生</span>“我最烦点开只有四个字。少的是样本量？时间窗？对照？还是根本就没测？直接告诉我。”</blockquote>
+              <blockquote><span>P04 · 化学博士后</span>“赶时间，先告诉我哪三句不能直接抄。别让我每一句都展开。”</blockquote>
+              <blockquote><span>P07 · 生命科学青年教师</span>“最好能给我一句可以放回笔记的改法，不然还得自己斟酌半天怎么不过头。”</blockquote>
+            </div>
+            <p class="design-arrow"><span>设计含义</span> “读前先看”把需核对项提前并可直接跳转；右侧先解释原因、原子要素与短原文；给保守改写加“复制改写”。</p>
+          </div>
+        </article>
+
+        <aside class="difference-note">
+          <span>待验证差异 · 不是总体结论</span>
+          <p>合成材料里，较早阶段的读者更常把流畅数字当作权威；更资深的读者更先问样本和测量。但真实研究不能预设“资深就不会过度依赖”，也不能把这 8 个角色的差异写成总体比例。</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="research-section research-changes" aria-labelledby="changesTitle">
+      <div class="research-wrap">
+        <div class="section-number">04 <span>从发现到改动</span></div>
+        <div class="section-intro">
+          <h2 id="changesTitle">原型 v1.2：六个能指出出处的改动。</h2>
+          <p>不是把界面“做得更像用户喜欢的”，而是把假想发现转成可观察的行为假设。每条都写明下一步怎么证伪。</p>
+        </div>
+        <div class="change-grid">
+          <article class="change-card">
+            <div class="change-top"><span class="before">v1.1</span><span class="arrow">→</span><span class="after">v1.2</span></div>
+            <h3>主标签：从“证据不足”到“需核对原文”</h3>
+            <p>“不足”像对结论或论文的判决；新标签先说读者可以做什么。原因仍单列，不把“未报告”“范围被放大”“与原文矛盾”混成一类。</p>
+            <span class="see-in">见：句旁标记 · 右侧状态 · 计数</span>
+          </article>
+          <article class="change-card">
+            <div class="change-top"><span class="before">v1.1</span><span class="arrow">→</span><span class="after">v1.2</span></div>
+            <h3>颜色：琥珀表示核对，红色只留给冲突</h3>
+            <p>把中等强度缺口从警报红改为琥珀；与原文相反保持更强红色。同时保留绿色“有直接证据”，避免一律否定。</p>
+            <span class="see-in">见：句旁图标 · 侧栏标题带 · 图例</span>
+          </article>
+          <article class="change-card change-card--feature">
+            <div class="change-top"><span class="before">新增</span><span class="arrow">＋</span><span class="after">行为支持</span></div>
+            <h3>“读前先看”：先分诊，再读全文</h3>
+            <p>摘要上方列出不能直接抄的句段及原因关键词，点击直达右侧。减少读者逐句展开的负担，也减少漏看。</p>
+            <span class="see-in">见：摘要工具栏下方的短清单</span>
+          </article>
+          <article class="change-card change-card--feature">
+            <div class="change-top"><span class="before">新增</span><span class="arrow">＋</span><span class="after">常驻</span></div>
+            <h3>核查范围与“未标记 ≠ 已核实”常驻可见</h3>
+            <p>不再把提醒藏在页脚。直接写清只核对本次给定材料、不评价论文质量，以及未标记不代表通过。</p>
+            <span class="see-in">见：摘要上方 scope-assurance</span>
+          </article>
+          <article class="change-card change-card--feature">
+            <div class="change-top"><span class="before">新增</span><span class="arrow">＋</span><span class="after">降低核查成本</span></div>
+            <h3>改写区“复制改写”</h3>
+            <p>针对“发现没报告后还要自己斟酌措辞”的摩擦，让保守改写可直接进入笔记；仍保留原文依据，用户可以自己改。</p>
+            <span class="see-in">见：right panel 改写区右上</span>
+          </article>
+          <article class="change-card">
+            <div class="change-top"><span class="before">v1.1</span><span class="arrow">→</span><span class="after">v1.2</span></div>
+            <h3>绿色勾不再说“已核实整句”</h3>
+            <p>“逐字命中”改成“原文确有这句”，旁边说明：出处命中 ≠ 整句被证实。它只证明模型没编这句引文，是否足够支持由读者看要素后判断。</p>
+            <span class="see-in">见：右侧原文卡与阅读提醒</span>
+          </article>
+        </div>
+
+        <div class="hypothesis-box">
+          <p class="hypothesis-kicker">还没默认上线的候选</p>
+          <h3>“先自己判断，再显示提醒”要不要做？</h3>
+          <p>Buçinca 等的实验说明强制先思考能减少过度依赖，但体验更差、收益不均。我们不凭一篇论文就把摩擦力塞给所有用户；把它列为下一轮真人实验的界面条件之一，比较直接显示、先自评再揭晓、仅可展开三种方式。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="research-section research-honesty" aria-labelledby="honestyTitle">
+      <div class="research-wrap">
+        <div class="section-number">05 <span>哪些是真的，哪些还没有</span></div>
+        <h2 id="honestyTitle">把假想写成假想，把实测和计划分开。</h2>
+        <div class="evidence-ledger">
+          <div class="ledger-row ledger-actual"><span class="ledger-badge">已发生 · 真实</span><p><strong>模型与技术实测：</strong>用用户提供的真实 API，对未公开手稿的摘要进行真实核查；真实 DOCX 直读、上标引文映射、报告生成已有运行结果。</p><span class="ledger-caveat">这是工程/模型验证，不是用户研究。</span></div>
+          <div class="ledger-row ledger-source"><span class="ledger-badge">真实来源</span><p><strong>公开研究与案例：</strong>Microsoft、Google PAIR、NN/g、Buçinca 等的论文、报告与公开案例，日期与链接列于文末。</p><span class="ledger-caveat">是对本题设计的外部约束，不是我们的实验。</span></div>
+          <div class="ledger-row ledger-synth"><span class="ledger-badge">合成 · 仅演练</span><p><strong>假想访谈与模拟走查：</strong>P01–P08、所有引语、“4/6”等数字均由我们构造；作用是暴露研究问题与检查访谈脚本。</p><span class="ledger-caveat">不能声称“用户说”“多数人认为”或“提升 X%”。</span></div>
+          <div class="ledger-row ledger-future"><span class="ledger-badge">尚未做 · 计划</span><p><strong>真实用户研究与效果：</strong>真人访谈、日记研究、真人任务走查、随机对照、上线日志都尚未在本项目完成。</p><span class="ledger-caveat">下一版应允许真实数据推翻上面的设计。</span></div>
+        </div>
+
+        <div class="next-study">
+          <div>
+            <p class="hypothesis-kicker">真实研究先看什么</p>
+            <h3>指标不是“用户觉得有用”</h3>
+          </div>
+          <div class="metric-grid">
+            <article><strong>过度依赖</strong><span>接受错误或无依据摘要的比例 ↓</span></article>
+            <article><strong>正确使用</strong><span>受支持主张仍敢用、会保留限定</span></article>
+            <article><strong>核查行为</strong><span>能否定位原文、用了什么理由、耗时</span></article>
+            <article><strong>心智模型</strong><span>“未标记”“绿色勾”各证明了什么</span></article>
+            <article><strong>代价</strong><span>负担、疲劳、错误拒绝正确句、信任校准</span></article>
+            <article><strong>采用质量</strong><span>复制改写是否准确、是否真的进笔记</span></article>
+          </div>
+        </div>
+        <p class="research-endnote">如果真人发现“需核对原文”仍被理解为“论文质量差”，就改或撤掉这个标签。保留一个设计，不是因为它在一轮合成研究里出现过，而是因为它在真实任务中经得起检验。</p>
+      </div>
+    </section>
+
+    <section class="research-section research-refs" id="refs" aria-labelledby="refsTitle">
+      <div class="research-wrap">
+        <div class="section-number">06 <span>来源与延伸</span></div>
+        <h2 id="refsTitle">公开研究、案例与方法。</h2>
+        <ol class="ref-list">
+          <li id="ref1"><span class="ref-no">01</span><p>Vorvoreanu, M., Passi, S., Dhanorkar, S., Heger, A., &amp; Walker, K. (2025). <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2025/03/Appropriate-Reliance-Lessons-Learned-Published-2025-3-3.pdf" target="_blank" rel="noreferrer">Fostering appropriate reliance on GenAI: Lessons learned from early research</a>. Microsoft Research.</p></li>
+          <li><span class="ref-no">02</span><p>Microsoft Learn. <a href="https://learn.microsoft.com/en-us/ai/playbook/technology-guidance/overreliance-on-ai/overreliance-on-ai" target="_blank" rel="noreferrer">Overreliance on AI: Risk Identification and Mitigation Framework</a>.</p></li>
+          <li><span class="ref-no">03</span><p>Buçinca, Z., Malaya, M. B., &amp; Gajos, K. Z. (2021). <a href="https://arxiv.org/abs/2102.09692" target="_blank" rel="noreferrer">To Trust or to Think: Cognitive Forcing Functions Can Reduce Overreliance on AI in AI-assisted Decision-making</a>. CSCW.</p></li>
+          <li><span class="ref-no">04</span><p>Google PAIR. <a href="https://pair.withgoogle.com/guidebook/" target="_blank" rel="noreferrer">People + AI Guidebook</a>；<a href="https://codelabs.developers.google.com/codelabs/pair-guidebook?hl=en" target="_blank" rel="noreferrer">Building Trusted AI Products with the PAIR Guidebook</a>.</p></li>
+          <li><span class="ref-no">05</span><p>Gordon, K., &amp; Rohrer, C. (2022). <a href="https://www.nngroup.com/articles/guide-ux-research-methods/" target="_blank" rel="noreferrer">A Guide to Using User-Experience Research Methods</a>. NN/g.</p></li>
+          <li><span class="ref-no">06</span><p>Rohrer, C. (2022；2026-07-15 复核). <a href="https://www.nngroup.com/articles/which-ux-research-methods/" target="_blank" rel="noreferrer">When to Use Which User-Experience Research Methods</a>. NN/g.</p></li>
+          <li><span class="ref-no">07</span><p>Liu, F., &amp; Rosala, M. (2026-05-08). <a href="https://www.nngroup.com/articles/designing-ai-agents/" target="_blank" rel="noreferrer">Designing AI Agents: 4 Lessons from China’s Qwen Agent</a>. NN/g.</p></li>
+        </ol>
+        <p class="research-small">查阅日期：2026-12-30。链接内容可能随时间变化；本页只保留与研究设计有关的要点。</p>
+      </div>
+    </section>
+
+    <section class="research-cta">
+      <div class="research-wrap research-cta-inner">
+        <div>
+          <p class="research-eyebrow"><span></span> NOW TRY THE PROTOTYPE</p>
+          <h2>研究改的是界面里的下一步。<br>去读一份摘要看看。</h2>
+          <p>真实模型核查是实验性工具；本页是它的研究底稿，两者不能混算成“效果已证明”。</p>
+        </div>
+        <div class="research-cta-actions">
+          <a class="btn btn-coral" href="./">进入证据镜 <span aria-hidden="true">↗</span></a>
+          <a class="btn research-btn-ghost" href="docs/05_用户研究.md">读完整研究底稿</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="research-footer">
+    <div class="research-wrap research-footer-inner">
+      <span>证据镜 Evidence Lens · 独立概念原型 · 非官方产品</span>
+      <span>USER RESEARCH DOSSIER · SYNTHETIC DATA, REAL METHODS</span>
+      <a href="https://github.com/xianghaoyu2001/evidence-lens" target="_blank" rel="noreferrer">源码 ↗</a>
+    </div>
+  </footer>
+</body>
+</html>

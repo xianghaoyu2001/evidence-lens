@@ -34,6 +34,9 @@
         <button class="mode-btn" type="button" data-view="eval" aria-pressed="false">
           如何证明有效 <span class="nav-index">02</span>
         </button>
+        <a class="mode-btn mode-link" href="research.html">
+          用户研究 <span class="nav-index">03</span>
+        </a>
       </nav>
 
       <div class="header-tools">
@@ -109,7 +112,7 @@
               </div>
               <button class="focus-toggle" id="focusToggle" type="button" aria-pressed="false">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                <span>只看待核查</span>
+                <span>只看需核对</span>
                 <span class="focus-count" id="focusCount">3</span>
               </button>
             </header>
@@ -126,12 +129,21 @@
               <div class="claim-count" id="claimCountLabel">5 条可核查主张</div>
               <div class="legend" aria-label="状态图例">
                 <span><i class="legend-mark legend-ok">✓</i> 有直接证据</span>
-                <span><i class="legend-mark legend-warn">!</i> 需核查</span>
+                <span><i class="legend-mark legend-warn">!</i> 需核对原文</span>
               </div>
             </div>
 
+            <div class="triage-panel" id="triage" aria-label="读前先看：需核对原文的主张"></div>
+
+            <div class="scope-assurance" role="note" aria-label="本次核查范围与阅读提醒">
+              <span class="scope-chip">核查范围</span>
+              <span id="scopeText">当前只核对内置演示原文（虚构）。</span>
+              <span class="scope-strong">未标记 ≠ 已核实</span>
+              <span class="scope-tail">这些标签只说明摘要与给定原文的关系，不评价论文质量。</span>
+            </div>
+
             <div class="focus-note" id="focusNote" hidden>
-              <span>正在聚焦待核查主张</span>
+              <span>正在聚焦需核对原文的主张</span>
               <button class="text-btn" id="showAllInline" type="button">查看完整摘要</button>
             </div>
 
@@ -141,8 +153,8 @@
 
             <footer class="summary-foot">
               <div class="coverage-inline">
-                <strong>阅读边界</strong>
-                <span>“需核查”表示当前给定原文不足以支持，不等于结论一定是错的；“未标记”也不等于已经核实。</span>
+                <strong>阅读提醒</strong>
+                <span>“需核对原文”表示当前给定原文不足以支持，不等于结论一定是错的；“未标记”也不等于已经核实。</span>
               </div>
               <div class="article-legend">点击任意句子查看证据 →</div>
             </footer>
@@ -454,7 +466,7 @@
               <label class="check-field"><input type="checkbox" id="rememberKey"> <span>在本浏览器记住密钥（localStorage）</span></label>
               <button type="button" class="text-btn muted-btn" id="clearConfigButton">清除已保存配置</button>
             </div>
-            <p class="security-note"><strong>密钥边界：</strong>页面不包含任何密钥；未勾选“记住”时密钥只存于本次标签页的内存。请求从浏览器直接发往你填写的服务商，或经你本机运行的代理转发。请勿在共享电脑上保存密钥，也不要粘贴不允许发送给该模型服务商的保密材料。</p>
+            <p class="security-note"><strong>密钥说明：</strong>页面不包含任何密钥；未勾选“记住”时密钥只存于本次标签页的内存。请求从浏览器直接发往你填写的服务商，或经你本机运行的代理转发。请勿在共享电脑上保存密钥，也不要粘贴不允许发送给该模型服务商的保密材料。</p>
           </section>
 
           <section class="form-section">

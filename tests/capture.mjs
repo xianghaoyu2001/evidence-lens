@@ -28,5 +28,11 @@ await page.locator('[data-view="eval"]').click();
 await page.waitForTimeout(500);
 await page.screenshot({ path: path.join(OUT, "evaluation-desktop.png"), fullPage: true });
 await page.screenshot({ path: path.join(OUT, "evaluation-viewport.png"), fullPage: false });
+
+await page.goto(`${BASE}/research.html`, { waitUntil: "networkidle" });
+await page.screenshot({ path: path.join(OUT, "research-viewport.png"), fullPage: false });
+await page.screenshot({ path: path.join(OUT, "research-desktop.png"), fullPage: true });
+await page.locator(".research-findings").screenshot({ path: path.join(OUT, "research-findings.png") });
+await page.locator(".research-changes").screenshot({ path: path.join(OUT, "research-changes.png") });
 console.log(JSON.stringify({ errors, title: await page.title() }, null, 2));
 await browser.close();

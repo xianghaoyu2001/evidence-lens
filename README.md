@@ -22,16 +22,17 @@
 
 ## 2. 当前已经实现的真实功能
 
-- **内置虚构样例**：5 条摘要主张，2 条有直接证据、3 条需核查（分别演示“原文未报告”“范围被放大”“机制未检验”）。点击任意句子可看拆解、原文引文、保守改写。
+- **内置虚构样例**：5 条摘要主张，2 条有直接证据、3 条需核对原文（分别演示“原文未报告”“范围被放大”“机制未检验”）。点击任意句子可看拆解、原文引文、保守改写。
 - **可填写 API 实际运行**：点“接入模型 API”，填写 Base URL、模型 ID、API Key，粘贴原文和 AI 摘要，页面会真实调用 OpenAI Chat Completions 兼容接口。
 - **不是假的“AI 分析”**：浏览器逐句编号 → 发送 prompt → 解析结构化 JSON → 渲染。没有 API Key 时只播放内置示例，不会伪装成真实模型输出。
 - **反幻觉护栏**：模型给的每条原文引文都会与用户粘贴的原文做标准化逐字匹配。若一条 `SUPPORTED / PARTIAL / CONTRADICTED` 没有能在原文中逐字找到的引文，浏览器自动降级为 `暂时无法判断` 并展示警告。
-- **原文上下文与可编辑的边界表述**：每句给出“原文实际说了什么”“可以怎么说才不过界”，原文位置、引文与核验状态放在一起。
+- **原文上下文与可编辑的保守表述**：每句给出“原文实际说了什么”“可以怎么说才不夸大原文”，原文位置、引文与核验状态放在一起。
+- **v1.2 的研究驱动改动**：主标签改为行动导向的“需核对原文”；中性证据缺口用琥珀色，红色只给与原文相反；摘要上方新增可点击的“读前先看”清单、常驻“核查范围 / 未标记 ≠ 已核实 / 不评价论文质量”；改写区可一键复制；“原文确有这句”与“整句受支持”分开写，避免绿色勾被读成整句已证。
 - **读者核对记录与 JSON 导出**：记录“我觉得原文支持/部分支持/未提及/相反/无法判断”，导出当前结构化结果与核对数据（不包含 API Key），用于建立评测集或分析错误。
 - **“如何证明有效”视图**：离线金标指标、读者随机对照设计、上线盲审/行为看板；明确区分“设计稿”和“实验结果”。
 - **移动端适配**、键盘可操作、弹层焦点循环、减少动效偏好支持。
 
-截图：[AI 核查台](assets/ai-workbench.png) ・ [评估蓝图（首屏）](assets/evaluation-viewport.png) ・ [完整评估蓝图](assets/evaluation-desktop.png)
+截图：[AI 核查台](assets/ai-workbench.png) ・ [评估蓝图（首屏）](assets/evaluation-viewport.png) ・ [完整评估蓝图](assets/evaluation-desktop.png) ・ [假想用户研究页](assets/research-viewport.png)
 
 ### 2.1 DSH 插件 + tools：把“粘贴文本”推进到可直接读 Word / PDF
 
@@ -50,11 +51,24 @@
 
 详见 [`plugin/README.md`](plugin/README.md)。网页版仍是快速体验/粘贴入口，不具备读取本机任意文件的浏览器权限。
 
+### 2.2 从零的假想用户研究：证据镜 v1.2 为什么这样改
+
+在线的 [`research.html`](research.html) 与 [`docs/05_用户研究.md`](docs/05_用户研究.md) 记录了一次**明确标注为假想**的形成性研究：
+
+- **公开研究起点**：Microsoft Research 的 appropriate reliance（适当依赖）报告与框架、Buçinca 等的 cognitive forcing 实验、Google PAIR Guidebook、NN/g 的方法指南与 Qwen Agent 可用性案例。
+- **假想材料**：8 份合成深度访谈（artifact-based，从近期 AI 摘要/笔记出发）与两轮各 6 个合成画像的任务走查。**全部人物、引语与“4/6”等数字皆为合成，不是真实受访者，也不是效果证据。**
+- **四个合成信号**：摘要主要影响选读、记笔记和综述框架；流畅度、数字、引文被当质量线索；“没提醒”会被当默认通过、“需核对”会被听成指责；核查负担高，读者想要“先看哪句、缺什么、我能怎么写”。
+- **改动与可证伪的下一步**：见网页的 v1.1→v1.2 决策单。真实研究还要做分层访谈、日记、真人任务测试和预注册对照；当前没有真实用户效果数据。
+
+这一步把“AI 判得准不准”扩展为“读者是否适当依赖”。**下载仓库、跑通 prompt、真实 API 实测，都不能替代用户研究。**
+
+![证据镜假想用户研究：不是先做提醒，是先弄清人怎么信](assets/research-viewport.png)
+
 ## 3. 立即运行
 
 ### 选项 A：在线体验（GitHub Pages）
 
-打开 <https://xianghaoyu2001.github.io/evidence-lens/>：
+打开 <https://xianghaoyu2001.github.io/evidence-lens/>；研究底稿在 <https://xianghaoyu2001.github.io/evidence-lens/research.html>：
 
 1. 不需要 Key，先点句子体验内置虚构样例。
 2. 要跑真实模型，点右上角「接入模型 API」或主按钮。选服务商预设 → 填你的 Key → 开始真实核查。
@@ -109,12 +123,13 @@ Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本�
 |---|---|
 | [index.html](index.html) / [styles.css](styles.css) / [app.js](app.js) | 零构建依赖的完整前端；`app.js` 内含演示数据、真实 API 调用、校验与界面逻辑 |
 | [server.mjs](server.mjs) | 零依赖静态服务 + loopback 本地代理 |
-| [prompts/sufficiency_check.md](prompts/sufficiency_check.md) | 页面实际使用的 system prompt / user 模板及降级规则 |
+| [prompts/sufficiency_check.md](prompts/sufficiency_check.md) | 页面实际使用的 system prompt / user 模板及降级规则（v1.2） |
+| [research.html](research.html) / [research.css](research.css) / [docs/05_用户研究.md](docs/05_用户研究.md) | **假想用户研究**：公开依据、研究问题、合成访谈、四个设计信号、v1.1→v1.2 决策单、真实研究计划；明确区分合成与实测 |
 | [plugin/README.md](plugin/README.md) · [plugin/](plugin) | **DSH Host 插件**：直接 DOCX/PDF 读取、参考文献/引文映射、摘要生成、证据核查四工具；自带离线 smoke test |
 | [docs/01_公司与竞品研究.md](docs/01_公司与竞品研究.md) | **先查资料**：深势 / 玻尔公开事实、招聘题解读、Consensus / scite、8 个 GitHub 开源项目与 1 个 EMNLP 研究 demo |
 | [docs/02_产品方案.md](docs/02_产品方案.md) | **详细产品方案**：五态、交互、嵌入玻尔路径、Prompt 设计、8 周路线、风险 |
 | [docs/03_评估方案与访谈提纲.md](docs/03_评估方案与访谈提纲.md) | **怎样判断提示有效**：访谈提纲、金标标注、指标公式、随机对照、样本量推演、上线监测 |
-| [docs/04_HR回复与面试讲述.md](docs/04_HR回复与面试讲述.md) | 可直接改用的 HR 回复、60 秒 / 3 分钟讲述、追问回应、发送前自查 |
+| [docs/04_HR回复与面试讲述.md](docs/04_HR回复与面试讲述.md) | 以用户研究为主线的 HR 回复、60 秒 / 3 分钟讲述、追问回应、发送前自查（明确说假想不是实际数据） |
 | [tests/](tests) | Playwright + 本地 OpenAI-compatible 测试替身的端到端测试；不依赖真实付费 API |
 | [assets/](assets) | 1440px 截图（非概念插画，均由页面实际渲染） |
 
@@ -122,7 +137,7 @@ Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本�
 
 ```bash
 npm install                 # 只安装 devDependency: playwright-core
-npm test                    # 自动启动隔离端口的 app + mock provider，跑 17 项 E2E 检查后关闭
+npm test                    # 自动启动隔离端口的 app + mock provider，跑 20 项 E2E 检查后关闭
 
 cd plugin && npm install && npm test   # DSH 插件：DOCX 直读、引文映射、假 LLM 的完整 audit + 降级
 ```
@@ -134,11 +149,12 @@ cd plugin && npm install && npm test   # DSH 插件：DOCX 直读、引文映射
 - 错误 API Key 的可读 401 提示；
 - 真实调用形状：浏览器 → 本地代理 → OpenAI-compatible `/v1/chat/completions` → mock → 结构化渲染；
 - 模拟 GitHub Pages 的浏览器直连（无本地代理）路径，验证 CORS 可用时的真实请求；
+- v1.2 研究驱动界面：读前先看 3 条、常驻核查范围、原文命中不等于整句支持、复制改写；研究页的来源/主题/改动计数与移动端无溢出；
 - 模型返回引文逐字命中与未命中自动降级；
 - 服务商拒绝 `response_format` 时自动去掉参数重试；
 - 导出 JSON 不含 API Key；移动端 390px 无横向溢出、无 JS 异常。
 
-**验证边界**：仓库没有提供任何真实付费服务商密钥，因此自动测试使用的是本地 OpenAI-compatible 模拟服务。开发过程中另用一份未公开手稿和真实 `deepseek-flash` 接口做过本地实测：测试样本未随仓库分发，结果只是单例调试，不是对照实验或效果证明。GitHub Pages 对真实服务商的连通性取决于该服务商当时的跨域策略、模型名和账户权限。填自己的 Key 后即可进行真实调用。
+**验证范围与限制**：仓库没有提供任何真实付费服务商密钥，因此自动测试使用的是本地 OpenAI-compatible 模拟服务。开发过程中另用一份未公开手稿和真实 `deepseek-flash` 接口做过本地实测：测试样本未随仓库分发，结果只是单例调试，不是对照实验或效果证明。GitHub Pages 对真实服务商的连通性取决于该服务商当时的跨域策略、模型名和账户权限。填自己的 Key 后即可进行真实调用。
 
 ## 7. 已知限制与下一步
 

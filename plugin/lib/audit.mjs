@@ -5,8 +5,8 @@
 
 export const STATUS_META = {
   supported: { label: "有直接证据", badge: "直接支持", symbol: "✓", tone: "ok" },
-  partial: { label: "证据不足", badge: "范围被放大", symbol: "!", tone: "warn" },
-  not_reported: { label: "证据不足", badge: "原文未报告", symbol: "!", tone: "warn" },
+  partial: { label: "需核对原文", badge: "范围被放大", symbol: "!", tone: "warn" },
+  not_reported: { label: "需核对原文", badge: "原文未报告", symbol: "!", tone: "warn" },
   contradicted: { label: "与原文矛盾", badge: "与原文矛盾", symbol: "×", tone: "bad" },
   uncertain: { label: "暂时无法判断", badge: "材料不足", symbol: "?", tone: "neutral" }
 };
@@ -239,7 +239,7 @@ export function postProcessAudit(rawResult, summary, source) {
       });
     }
     if (atoms.length === 0) atoms.push({ label: "判定摘要", value: STATUS_META[status].badge, state: status === "supported" ? "ok" : "warn" });
-    if (!rewrite) rewrite = status === "supported" ? "可以保留，但仍需注意研究人群、时间窗和结论强度的边界。" : "请先核查原文，并把表述限定在原文实际报告的对象、时间窗和结论强度内。";
+    if (!rewrite) rewrite = status === "supported" ? "可以保留，但仍需注意研究人群、时间窗和结论强度的限定条件。" : "请先核查原文，并把表述限定在原文实际报告的对象、时间窗和结论强度内。";
     return {
       id: `c${index}`,
       index,
