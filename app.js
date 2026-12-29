@@ -1085,7 +1085,11 @@
   }
 
   async function detectTransport() {
-    if (!/^https?:$/.test(location.protocol)) {
+    const localHost = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+    // Static hosts such as GitHub Pages have no /api/health endpoint. Only probe
+    // when the page is actually served from loopback, avoiding a needless 404
+    // in the browser console on the public site.
+    if (!/^https?:$/.test(location.protocol) || !localHost) {
       state.transport = "direct";
       updateTransportBadge();
       return;
