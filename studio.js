@@ -32,26 +32,17 @@ const dom = {
   sourceDot: $("#sourceDot"),
   roleHint: $("#roleHint"),
   sendBtn: $("#sendBtn"),
-  sendHint: $("#sendHint"),
   filePickBtn: $("#filePickBtn"),
   fileInput: $("#fileInput"),
   exampleBtn: $("#exampleBtn"),
-  sampleBtn: $("#sampleBtn"),
-  focusComposerBtn: $("#focusComposerBtn"),
   settingsBtn: $("#settingsBtn"),
   headSettingsBtn: $("#headSettingsBtn"),
   error: $("#composerError"),
-  capture: $("#captureBoard"),
-  captureTitle: $("#captureTitle"),
-  captureState: $("#captureState"),
-  captureMetrics: $("#captureMetrics"),
-  captureNote: $("#captureNote"),
+  intakeLine: $("#intakeLine"),
   report: $("#report"),
   reportTitle: $("#reportTitle"),
   reportMeta: $("#reportMeta"),
-  reportOverall: $("#reportOverall"),
   reportList: $("#reportList"),
-  navReport: $("#navReport"),
   backToComposerBtn: $("#backToComposerBtn"),
   modelStatus: $("#modelStatus"),
   modelLed: $("#modelLed"),
@@ -136,9 +127,9 @@ function updateModelStatus() {
   const { baseUrl, model, apiKey } = state.config;
   const keylessLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(baseUrl);
   const ready = Boolean(baseUrl && model && (apiKey || keylessLocal));
-  dom.modelStatus.textContent = ready ? model : "未配置模型";
+  dom.modelStatus.textContent = ready ? model : "模型";
   dom.modelLed.classList.toggle("is-on", ready);
-  dom.headSettingsBtn.setAttribute("aria-label", ready ? `模型设置：当前 ${model}` : "模型设置：尚未配置");
+  dom.headSettingsBtn.setAttribute("aria-label", ready ? `模型设置：当前 ${model}` : "模型设置");
 }
 
 function showToast(message, duration = 3000) {
@@ -231,7 +222,6 @@ function resetResultOnEdit() {
   state.resultMode = null;
   state.resultMeta = null;
   dom.report.hidden = true;
-  dom.navReport.hidden = true;
 }
 
 function resizeTextarea() {
@@ -249,8 +239,8 @@ function updateRoleTabs() {
   dom.summaryDot.classList.toggle("has-value", Boolean(state.summaryText.trim()));
   dom.sourceDot.classList.toggle("has-value", Boolean(state.sourceText.trim()));
   const placeholders = {
-    summary: "把 AI 摘要拖到这里，也可以直接输入或粘贴……",
-    source: "把论文原文拖到这里：摘要、结果、局限等可核查段落，越完整越好……"
+    summary: "拖入 AI 摘要",
+    source: "拖入论文原文"
   };
   dom.textarea.placeholder = placeholders[state.activeRole];
   dom.textarea.setAttribute("aria-label", state.activeRole === "summary" ? "待核查的 AI 摘要" : "原文证据");
@@ -266,63 +256,33 @@ function activateRole(role, options = {}) {
   if (options.focus !== false) dom.textarea.focus({ preventScroll: true });
 }
 
-function addMetric(label, value, note = "") {
-  return `<span>${label} <b>${value}</b>${note}</span>`;
-}
-
 function renderCapture() {
   syncTextarea();
   const summary = state.summaryText.trim();
   const source = state.sourceText.trim();
   if (!summary && !source) {
-    dom.capture.hidden = true;
-    dom.roleHint.textContent = state.running ? "正在对照原文…" : "可拖入、输入或粘贴文本";
+    dom.intakeLine.hidden = true;
+    dom.roleHint.textContent = state.running ? "核查中" : "";
     return;
   }
-  dom.capture.hidden = false;
+  dom.intakeLine.hidden = false;
   dom.summaryDot.classList.toggle("has-value", Boolean(summary));
   dom.sourceDot.classList.toggle("has-value", Boolean(source));
   const sm = analyzePlain(summary || "", "summary");
   const so = analyzePlain(source || "", "source");
-  const file = state.sourceMeta?.file;
   const counts = state.sourceMeta?.document?.citationSummary;
-  const metrics = [];
-  if (summary) {
-    metrics.push(addMetric("待核查摘要", `${sm.sentences} 句 · ${sm.chars.toLocaleString("zh-CN")} 字`, sm.markers ? ` · ${sm.markers} 个 [n] 标记` : ""));
-  }
+  const parts = [];
+  if (summary) parts.push(`<span><b>摘要</b> ${sm.sentences} 句 · ${sm.chars.toLocaleString("zh-CN")} 字</span>`);
   if (source) {
-    if (counts) {
-      metrics.push(addMetric("原文证据", `${charCount(source).toLocaleString("zh-CN")} 字`, ` · ${counts.referenceCount} 条参考文献 · ${counts.inTextMarkerCount} 个引文标记`));
-    } else {
-      metrics.push(addMetric("原文证据", `${so.chars.toLocaleString("zh-CN")} 字`, ` · ${so.sections} 个识别章节 · ${so.references} 条编号文献 · ${so.markers} 个 [n] 标记`));
-    }
+    const src = counts
+      ? `${charCount(source).toLocaleString("zh-CN")} 字 · ${counts.referenceCount} 文献 · ${counts.inTextMarkerCount} 引文`
+      : `${so.chars.toLocaleString("zh-CN")} 字 · ${so.references} 文献${so.sections ? ` · ${so.sections} 节` : ""}`;
+    parts.push(`<span><b>原文</b> ${src}</span>`);
   }
-  dom.captureMetrics.innerHTML = metrics.join("");
-
-  if (summary && source) {
-    dom.captureTitle.textContent = "两份材料都已抓到";
-    if (state.result) {
-      dom.captureState.textContent = state.resultMode === "demo" ? "已显示虚构示例" : "核查完成 · 可重新运行";
-      dom.roleHint.textContent = state.resultMode === "demo" ? "这是内置虚构演示。改动文本会清空结果。" : "核查完成。改动文本会清空结果，需要重新点击 ↑。";
-    } else {
-      dom.captureState.textContent = "可以开始 · 点击 ↑";
-      dom.roleHint.textContent = "材料已齐，点击 ↑ 或 Ctrl / ⌘ + Enter 开始";
-    }
-    dom.captureNote.textContent = "抓取在浏览器本地完成。点击 ↑ 后才会把这两份文本发给你配置的模型；引文逐字校验在结果返回后由本地代码执行。";
-  } else if (summary) {
-    dom.captureTitle.textContent = "抓到待核查的 AI 摘要";
-    dom.captureState.textContent = "还缺原文证据";
-    dom.roleHint.textContent = "已抓到摘要。再拖入论文原文，或点上面「原文证据」粘贴";
-    dom.captureNote.textContent = "目前只有摘要，模型不能凭常识替你判真假。切到「原文证据」，拖入或粘贴摘要、结果、局限等原文；也可以点「PDF / Word」本地文件。";
-  } else {
-    dom.captureTitle.textContent = "抓到原文证据";
-    dom.captureState.textContent = "还缺待核查摘要";
-    dom.roleHint.textContent = "原文已就绪。切回「待核查的 AI 摘要」拖入要核查的摘要";
-    dom.captureNote.textContent = "原文会先留在你的浏览器里。还要有一段待核查的 AI 摘要；切到上面的「待核查的 AI 摘要」标签再拖入或输入。";
-  }
-  if (file) {
-    dom.captureState.textContent = `${file.format.toUpperCase()} · ${file.name}`;
-  }
+  dom.intakeLine.innerHTML = parts.join('<i>·</i>');
+  if (summary && source) dom.roleHint.textContent = state.result ? "已核查" : "就绪";
+  else if (summary) dom.roleHint.textContent = "还缺原文";
+  else dom.roleHint.textContent = "还缺摘要";
 }
 
 function classifyDroppedText(text) {
@@ -354,9 +314,8 @@ async function handleDroppedText(rawText) {
   clearError();
   activateRole(role, { focus: false, alreadySynced: true });
   const stats = analyzePlain(text, role);
-  if (role === "summary") showToast(`已抓取摘要 · ${stats.sentences} 个句段 / ${stats.chars.toLocaleString("zh-CN")} 字`);
-  else showToast(`已抓取原文证据 · ${stats.chars.toLocaleString("zh-CN")} 字 / ${stats.sections} 个章节`);
-  window.requestAnimationFrame(() => dom.capture.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  if (role === "summary") showToast(`摘要 · ${stats.sentences} 句`);
+  else showToast(`原文 · ${stats.chars.toLocaleString("zh-CN")} 字`);
 }
 
 function readableError(error) {
@@ -550,36 +509,32 @@ function atomHtml(atom) {
 
 function evidenceHtml(claim) {
   const evidence = Array.isArray(claim.evidence) ? claim.evidence : [];
-  if (!evidence.length) return `<p class="r-explain">模型没有返回可定位的原文句子。对于“原文未报告”的判断，这可能只说明它没找到合适引文，请自行核对原文。</p>`;
-  return evidence.map((ev) => `
-    <blockquote class="r-evidence${ev.verified ? "" : " is-unverified"}">
-      <small>${escapeHtml(ev.location || "原文线索")} · ${ev.verified ? "原文确有这句（逐字命中）" : "未在给定原文中逐字找到"}</small>
-      ${escapeHtml(ev.quote || "")}
-    </blockquote>`).join("");
+  if (!evidence.length) return `<p class="r-explain">原文中未定位到对应句子。</p>`;
+  return evidence.map((ev) => `<blockquote class="r-evidence${ev.verified ? "" : " is-unverified"}"><small>${escapeHtml(ev.location || "")}${ev.verified ? " · 原文确有这句" : " · 未逐字命中"}</small>${escapeHtml(ev.quote || "")}</blockquote>`).join("");
 }
 
-function claimHtml(claim, index, open) {
+function claimHtml(claim) {
   const meta = STATUS_META[claim.status] || STATUS_META.uncertain;
   const atoms = Array.isArray(claim.atoms) ? claim.atoms : [];
+  const stateLabel = claim.status === "supported" ? meta.label : `${meta.label} · ${meta.badge}`;
   return `
-    <details class="r-claim tone-${meta.tone}" data-claim-id="${escapeHtml(claim.id)}" ${open ? "open" : ""}>
+    <details class="r-claim tone-${meta.tone}" data-claim-id="${escapeHtml(claim.id)}">
       <summary class="r-sum">
         <span class="r-index">${String(claim.index).padStart(2, "0")}</span>
-        <span>
-          <span class="r-tag-row"><span class="r-label">${meta.symbol} ${escapeHtml(meta.label)}</span><span class="r-badge">${escapeHtml(meta.badge)}</span></span>
-          <span class="r-title">${escapeHtml(claim.headline || meta.badge)}</span>
+        <span class="r-main">
+          <span class="r-label">${meta.symbol} ${escapeHtml(stateLabel)}</span>
           <span class="r-quote">${escapeHtml(claim.quote || "")}</span>
         </span>
         <span class="r-chev" aria-hidden="true">＋</span>
       </summary>
       <div class="r-body">
-        <div><span class="r-label-small">WHY · 为什么提醒</span><p class="r-explain">${escapeHtml(claim.explanation || "模型没有返回解释。")}</p></div>
+        <div><span class="r-label-small">原因</span><p class="r-explain">${escapeHtml(claim.explanation || "")}</p></div>
         ${claim.warning ? `<div class="r-warning">${escapeHtml(claim.warning)}</div>` : ""}
-        ${atoms.length ? `<div><span class="r-label-small">ATOMS · 把主张拆开看</span><div class="r-atoms">${atoms.map(atomHtml).join("")}</div></div>` : ""}
-        <div><span class="r-label-small">SOURCE · 原文实际说了什么</span>${evidenceHtml(claim)}</div>
+        ${atoms.length ? `<div><span class="r-label-small">要素</span><div class="r-atoms">${atoms.map(atomHtml).join("")}</div></div>` : ""}
+        <div><span class="r-label-small">原文</span>${evidenceHtml(claim)}</div>
         <div class="r-rewrite">
-          <div><span class="r-label-small">${claim.status === "supported" ? "HOW TO USE · 可以怎么用才准确" : "REWRITE · 可以怎么说才不夸大原文"}</span><p>${escapeHtml(claim.rewrite || "")}</p></div>
-          <button type="button" class="r-copy" data-copy-rewrite="${escapeHtml(claim.id)}">复制改写</button>
+          <div><span class="r-label-small">改写</span><p>${escapeHtml(claim.rewrite || "")}</p></div>
+          <button type="button" class="r-copy" data-copy-rewrite="${escapeHtml(claim.id)}" aria-label="复制改写">复制</button>
         </div>
       </div>
     </details>`;
@@ -591,25 +546,14 @@ function renderReport() {
   const claims = audit.claims || [];
   const counts = statusCounts(claims);
   const mode = state.resultMode;
-  const firstFlagIdx = claims.findIndex((claim) => claim.status !== "supported");
-  dom.reportTitle.innerHTML = firstFlagIdx >= 0
-    ? `先核对这 ${counts.needs + counts.unclear} 句，<br>再决定怎么用。`
-    : "初筛未见明显缺口，<br>也别把沉默当通过。";
-  const sourceSummary = state.sourceMeta?.document?.citationSummary;
-  const modeLabel = mode === "demo" ? "虚构演示 · 无模型调用" : "真实模型初筛";
-  let meta = `${modeLabel} · ${claims.length} 个可核查句段 · ${counts.verifiedQuotes}/${counts.allQuotes} 条引文逐字命中`;
-  if (mode !== "demo") {
-    meta += ` · ${escapeHtml(state.resultMeta?.model || state.config.model)} · ${(state.resultMeta?.elapsedMs / 1000).toFixed(1)} s · ${PROMPT_VERSION}`;
-  }
-  if (sourceSummary) meta += ` · 原文 ${sourceSummary.referenceCount} 条参考文献 / ${sourceSummary.inTextMarkerCount} 处引文标记`;
-  dom.reportMeta.textContent = meta;
-  dom.reportOverall.textContent = audit.overall || "这是模型的初筛，不是终审。";
-  dom.reportList.innerHTML = claims.map((claim, i) => claimHtml(claim, i, i === (firstFlagIdx >= 0 ? firstFlagIdx : 0))).join("");
+  const flagged = counts.needs + counts.unclear;
+  dom.reportTitle.textContent = flagged > 0 ? `${flagged} 处需核对` : "未见明显缺口";
+  dom.reportMeta.textContent = mode === "demo"
+    ? `示例 · ${claims.length} 句 · 引文 ${counts.verifiedQuotes}/${counts.allQuotes}`
+    : `${state.resultMeta?.model || state.config.model} · ${(state.resultMeta?.elapsedMs / 1000).toFixed(1)}s · 引文 ${counts.verifiedQuotes}/${counts.allQuotes}`;
+  dom.reportList.innerHTML = claims.map((claim) => claimHtml(claim)).join("");
   dom.report.hidden = false;
-  dom.navReport.hidden = false;
-  dom.navReport.textContent = `本次核查 · ${counts.needs + counts.unclear} 句待核对`;
-  dom.roleHint.textContent = mode === "demo" ? "这是内置虚构演示。改动文本会清空结果。" : "核查完成。改动文本会清空结果，需要重新点击 ↑。";
-  dom.captureState.textContent = mode === "demo" ? "虚构示例 · 非真实核查" : "核查完成";
+  dom.roleHint.textContent = "已核查";
 }
 
 async function copyRewriteButton(button) {
@@ -668,7 +612,7 @@ async function loadExample() {
     renderCapture();
     renderReport();
     window.requestAnimationFrame(() => dom.report.scrollIntoView({ behavior: "smooth", block: "start" }));
-    showToast("已载入虚构示例 · 这是演示结果，不是真实论文或真实核查", 4200);
+    showToast("示例 · 5 句", 2200);
   } catch (error) {
     showError(`示例载入失败：${readableError(error)}`);
   }
@@ -721,15 +665,14 @@ async function attachFile(file) {
     resizeTextarea();
     renderCapture();
     clearError();
-    window.requestAnimationFrame(() => dom.capture.scrollIntoView({ behavior: "smooth", block: "nearest" }));
     if (result.meta?.document) {
       const d = result.meta.document;
-      showToast(`已直读 ${d.title ? "《" + d.title.slice(0, 46) + "》" : file.name} · ${d.citationSummary?.referenceCount ?? "?"} 条参考文献`, 4200);
+      showToast(`${file.name} · ${d.citationSummary?.referenceCount ?? "?"} 文献`, 3200);
     } else {
-      showToast(`已读取 ${file.name} 作为原文证据`);
+      showToast(file.name);
     }
   } catch (error) {
-    dom.roleHint.textContent = "拖入、输入或粘贴文本";
+    dom.roleHint.textContent = "";
     showError(readableError(error));
   } finally {
     dom.fileInput.value = "";
@@ -753,7 +696,7 @@ async function onDrop(event) {
   }
   const text = transfer.getData("text/plain") || transfer.getData("Text") || transfer.getData("text");
   if (text.trim()) await handleDroppedText(text);
-  else showError("没有读到文字。可以选中摘要或原文的纯文本再拖入，或直接粘贴到输入框。");
+  else showError("没有读到文字。");
 }
 
 // ---------------------------------------------------------------------------
@@ -768,33 +711,33 @@ async function handleAnalyze(event) {
   const source = state.sourceText.trim();
   if (!summary) {
     activateRole("summary");
-    showError("还没有待核查的摘要。把 AI 写的摘要拖进这个对话框，或直接输入到「待核查的 AI 摘要」。");
+    showError("还缺摘要。");
     return;
   }
   const sentences = splitSummary(summary).filter(Boolean);
   if (sentences.length === 0) {
-    showError("这段摘要里没有切分出可核查的句子。请贴一段完整的摘要。");
+    showError("没有可核查的句子。");
     return;
   }
   if (sentences.length > 20) {
-    showError(`这段摘要被切成 ${sentences.length} 个可核查句段，超过本原型单次 20 条上限。请分两次核查。`);
+    showError(`超过单次上限（${sentences.length}/20 句）。请分两次。`);
     return;
   }
   if (!source) {
     activateRole("source");
-    showError("还缺原文证据。把论文原文的摘要、结果、局限等段落拖进对话框，用来逐句对照；也可以点「PDF / Word」由本地服务直读。");
+    showError("还缺原文。");
     return;
   }
   if (!state.config.baseUrl || !state.config.model) {
     openSettings();
-    showError("先配置模型接口：点「模型设置」填入 Base URL、模型 ID 和 API Key，再点 ↑。");
+    showError("先填模型设置。");
     return;
   }
   state.running = true;
   dom.form.classList.add("is-loading");
   dom.form.setAttribute("aria-busy", "true");
   dom.sendBtn.disabled = true;
-  dom.roleHint.textContent = `正在对照原文 · ${sentences.length} 个句段 · 通常 10–60 秒`;
+  dom.roleHint.textContent = "核查中";
   const start = performance.now();
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 180000);
@@ -894,11 +837,6 @@ function bindEvents() {
     if (event.key === "Escape" && !dom.settingsModal.hidden) closeSettings();
   });
   dom.exampleBtn.addEventListener("click", loadExample);
-  dom.sampleBtn.addEventListener("click", loadExample);
-  dom.focusComposerBtn.addEventListener("click", () => {
-    dom.textarea.focus();
-    dom.form.scrollIntoView({ behavior: "smooth", block: "center" });
-  });
   dom.backToComposerBtn.addEventListener("click", () => {
     dom.form.scrollIntoView({ behavior: "smooth", block: "center" });
     window.setTimeout(() => dom.textarea.focus({ preventScroll: true }), 350);
@@ -915,7 +853,6 @@ async function boot() {
   renderCapture();
   bindEvents();
   state.proxyAvailable = await detectProxy();
-  dom.sendHint.textContent = state.proxyAvailable ? "localhost 代理已就绪" : "⌘ / Ctrl + Enter";
   const health = new URLSearchParams(location.search).get("demo");
   if (health === "1") loadExample();
 }

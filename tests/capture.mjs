@@ -32,11 +32,6 @@ await page.waitForTimeout(700);
 await page.screenshot({ path: path.join(OUT, "studio-report.png"), fullPage: false });
 await page.locator("#report").screenshot({ path: path.join(OUT, "studio-report-full.png") });
 
-// technical transparency strip
-await page.locator("#how").scrollIntoViewIfNeeded();
-await page.waitForTimeout(150);
-await page.screenshot({ path: path.join(OUT, "studio-how.png"), fullPage: false });
-
 // research dossier
 await page.goto(`${BASE}/research.html`, { waitUntil: "networkidle" });
 await page.screenshot({ path: path.join(OUT, "research-viewport.png"), fullPage: false });

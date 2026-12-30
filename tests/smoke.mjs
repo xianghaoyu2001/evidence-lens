@@ -264,12 +264,15 @@ try {
   studio.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
   studio.on("pageerror", (error) => consoleErrors.push(`studio pageerror: ${error.message}`));
   await studio.goto(BASE, { waitUntil: "networkidle" });
-  assert.match(await studio.title(), /拿不准的句子/);
+  assert.match(await studio.title(), /拖进来/);
   assert.equal(await studio.locator(".evidence-anchor").count(), 1);
   assert.equal(await studio.locator(".wordmark-track").count(), 1);
   assert.equal(await studio.locator("#composerForm").isVisible(), true);
   assert.equal(await studio.locator("#roleSummary").getAttribute("aria-selected"), "true");
-  ok("新首页：Moonshot 式黑场、巨型 wordmark + 发光透镜锚点、单一居中对话框");
+  assert.equal(await studio.locator(".s-nav").count(), 0);
+  assert.equal(await studio.locator(".how").count(), 0);
+  assert.equal((await studio.locator("body").innerText()).includes("\u8fb9\u754c"), false);
+  ok("新首页：只保留字标/透镜锚点、一句标题、单一对话框与图标按钮");
 
   await studio.evaluate(() => {
     const dt = new DataTransfer();
@@ -282,10 +285,10 @@ try {
     dt.setData("text/plain", "本研究纳入120名成人。睡眠改善了2分。");
     document.querySelector("#composerForm").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
   });
-  await studio.waitForFunction(() => document.querySelector("#captureTitle").textContent.includes("抓到待核查"));
-  assert.match(await studio.locator("#captureBoard").innerText(), /待核查摘要\s*2 句/);
-  assert.match(await studio.locator("#roleHint").innerText(), /原文证据/);
-  ok("拖入文本：自动识别为待核查摘要，本地抓取 2 个句段并提示还缺原文证据");
+  await studio.waitForFunction(() => !document.querySelector("#intakeLine").hidden);
+  assert.match(await studio.locator("#intakeLine").innerText(), /摘要\s*2 句 · 20 字/);
+  assert.equal((await studio.locator("#roleHint").innerText()).trim(), "还缺原文");
+  ok("拖入短文本：自动归入摘要，单行抓取 2 句 / 20 字，只提示“还缺原文”");
 
   const sourceText = "Abstract\nThis randomized trial included 120 adults.\nMethods\nWe did a trial.\nResults\nSleep improved by 2 points.\nReferences\n1. Alpha, A. A paper. Demo J. 2020.\n2. Beta, B. Another. Demo J. 2021.";
   await studio.evaluate((text) => {
@@ -293,8 +296,8 @@ try {
     dt.setData("text/plain", text);
     document.querySelector("#composerForm").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
   }, sourceText);
-  await studio.waitForFunction(() => document.querySelector("#captureTitle").textContent.includes("两份材料"));
-  assert.match(await studio.locator("#captureBoard").innerText(), /原文证据\s*193 字.*2 条编号文献/);
+  await studio.waitForFunction(() => document.querySelector("#roleHint").textContent.trim() === "就绪");
+  assert.match(await studio.locator("#intakeLine").innerText(), /原文\s*193 字 · 2 文献 · 4 节/);
   assert.equal(await studio.locator("#roleSource").getAttribute("aria-selected"), "true");
   await studio.locator("#roleSummary").click();
   assert.match(await studio.locator("#composerText").inputValue(), /纳入120名成人/);
@@ -303,27 +306,28 @@ try {
 
   await studio.locator("#exampleBtn").click();
   await studio.waitForFunction(() => !document.querySelector("#report").hidden && document.querySelectorAll("#reportList .r-claim").length === 5);
-  assert.match(await studio.locator("#reportTitle").innerText(), /先核对这 3 句/);
+  assert.equal((await studio.locator("#reportTitle").innerText()).trim(), "3 处需核对");
   assert.equal(await studio.locator("#reportList .r-claim.tone-ok").count(), 2);
   assert.equal(await studio.locator("#reportList .r-claim.tone-warn").count(), 3);
-  assert.match(await studio.locator("#reportMeta").innerText(), /虚构演示/);
+  assert.equal(await studio.locator("#reportList .r-claim[open]").count(), 0);
+  assert.match(await studio.locator("#reportMeta").innerText(), /示例 · 5 句 · 引文 6\/6/);
+  await studio.locator('.r-claim[data-claim-id="c3"] summary').click();
   await studio.locator('#reportList [data-copy-rewrite="c3"]').click();
   await studio.waitForFunction(() => document.querySelector("#toast").textContent.includes("已复制这条改写"));
   assert.ok((await studio.locator("#reportList").innerText()).includes("原文确有这句"));
   await studio.screenshot({ path: path.join(OUT, "studio-report.png"), fullPage: false });
-  ok("虚构示例：5 张深色证据卡（2 绿 / 3 琥珀），默认展开展示第一处需核对项，复制改写可用");
+  ok("虚构示例：极简报告，3 处需核对；5 条默认折叠，展开后看原因/原文/改写与复制");
 
   await studio.locator("#fileInput").setInputFiles(path.resolve("tests/fixtures/synthetic-sleep.docx"));
-  await studio.waitForFunction(() => document.querySelector("#captureBoard").innerText.includes("条参考文献") && document.querySelector("#roleSource").getAttribute("aria-selected") === "true");
+  await studio.waitForFunction(() => document.querySelector("#intakeLine").innerText.includes("384 字") && document.querySelector("#roleSource").getAttribute("aria-selected") === "true");
   await studio.waitForTimeout(150);
-  assert.match(await studio.locator("#captureState").innerText(), /DOCX · synthetic-sleep\.docx/);
-  assert.match(await studio.locator("#captureBoard").innerText(), /原文证据\s*384 字\s*· 2 条参考文献 · 2 个引文标记/);
+  assert.match(await studio.locator("#intakeLine").innerText(), /原文\s*384 字 · 2 文献 · 2 引文/);
   ok("本地 /api/extract：拖入合成 DOCX，JSZip 直读 OOXML 上标引文 → 2 条参考文献 / 2 个引文标记");
 
   // Load the five-sentence fictional demo; touching the textarea clears the built-in result,
   // then the same draft goes through the real API-shaped path.
   await studio.locator("#exampleBtn").click();
-  await studio.waitForFunction(() => !document.querySelector("#report").hidden && document.querySelector("#reportMeta").textContent.includes("虚构演示"));
+  await studio.waitForFunction(() => !document.querySelector("#report").hidden && document.querySelector("#reportMeta").textContent.includes("示例"));
   await studio.locator("#roleSummary").click();
   const demoSummaryValue = await studio.locator("#composerText").inputValue();
   await studio.locator("#composerText").fill(`${demoSummaryValue} `);
@@ -342,8 +346,8 @@ try {
   assert.equal(await studio.locator("#reportList .r-claim").count(), 5);
   assert.equal(await studio.locator("#reportList .r-claim.tone-ok").count(), 2);
   assert.equal(await studio.locator("#reportList .r-claim.tone-warn").count(), 3);
-  assert.match(await studio.locator("#reportMeta").innerText(), /5 个可核查句段/);
-  assert.match(await studio.locator("#reportMeta").innerText(), /真实模型初筛/);
+  assert.match(await studio.locator("#reportMeta").innerText(), /mock-good · .*s · 引文 6\/6/);
+  assert.equal((await studio.locator("#reportTitle").innerText()).trim(), "3 处需核对");
   ok("对话框 → 本地 proxy → OpenAI-compatible mock：真实 API 形状的结构化逐句核查可渲染");
   await studioContext.close();
 

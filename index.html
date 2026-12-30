@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="证据镜 Evidence Lens：把 AI 摘要拖进来，对照原文逐句看证据。">
+  <meta name="description" content="证据镜：拖入摘要和原文，逐句核对证据。">
   <meta name="theme-color" content="#000000">
-  <title>证据镜 Evidence Lens｜拿不准的句子，拖进来问原文</title>
+  <title>证据镜｜拖进来，问原文。</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23050505'/%3E%3Ccircle cx='15' cy='15' r='8' fill='none' stroke='%23e8fff7' stroke-width='1.8'/%3E%3Ccircle cx='15' cy='15' r='3' fill='%2394ffe4'/%3E%3Cpath d='M21.5 21.5 27 27' stroke='%23e8fff7' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="studio.css">
 </head>
 <body class="studio">
-  <a class="skip-link" href="#composerForm">跳到核查输入框</a>
+  <a class="skip-link" href="#composerForm">跳到输入框</a>
 
   <header class="s-header">
-    <a class="s-brand" href="./" aria-label="证据镜 Evidence Lens 首页">
+    <a class="s-brand" href="./" aria-label="证据镜首页">
       <svg class="s-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
         <circle cx="15" cy="15" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
         <circle cx="15" cy="15" r="3.2" fill="#9dffe7"/>
@@ -21,20 +21,10 @@
       </svg>
       <span class="s-brand-copy"><strong>证据镜</strong><small>EVIDENCE LENS</small></span>
     </a>
-
-    <nav class="s-nav" aria-label="站点导航">
-      <a href="#how">怎么工作</a>
-      <a href="research.html">用户研究</a>
-      <a href="#report" id="navReport" hidden>本次核查</a>
-      <a href="classic.html">完整工作台 <span aria-hidden="true">↗</span></a>
-    </nav>
-
-    <div class="s-head-actions">
-      <button class="s-head-button" id="headSettingsBtn" type="button">
-        <span class="s-led" id="modelLed" aria-hidden="true"></span>
-        <span id="modelStatus">未配置模型</span>
-      </button>
-    </div>
+    <button class="s-head-button" id="headSettingsBtn" type="button" aria-label="模型设置">
+      <span class="s-led" id="modelLed" aria-hidden="true"></span>
+      <span id="modelStatus">模型</span>
+    </button>
   </header>
 
   <main>
@@ -45,7 +35,6 @@
             <span>EVIDENCE LENS</span><span>EVIDENCE LENS</span><span>EVIDENCE LENS</span><span>EVIDENCE LENS</span>
           </div>
         </div>
-
         <div class="evidence-anchor">
           <span class="anchor-aura"></span>
           <span class="anchor-ticks"></span>
@@ -58,187 +47,89 @@
         </div>
       </div>
 
-      <div class="hero-copy">
-        <p class="s-eyebrow">A READER FOR AI SUMMARIES</p>
-        <h1 id="heroTitle">拿不准的句子，<span>拖进来问原文。</span></h1>
-        <p class="hero-sub">证据镜逐句对照 AI 摘要与论文原文：哪句有直接证据，哪句原文没报告、范围被放大，或与原文相反。</p>
-      </div>
+      <h1 id="heroTitle">拿不准的句子，<span>拖进来。</span></h1>
 
       <div class="composer-wrap">
         <form id="composerForm" class="composer" novalidate autocomplete="off">
           <div class="drop-veil" aria-hidden="true">
             <span class="drop-veil-ring"></span>
-            <strong>松手，交给证据镜读一遍</strong>
-            <small>文本会留在你的浏览器里；只有点击开始后才会发给模型</small>
+            <strong>松手</strong>
           </div>
 
-          <div class="role-tabs" role="tablist" aria-label="选择要放入的材料">
+          <div class="role-tabs" role="tablist" aria-label="材料">
             <button class="role-tab is-active" id="roleSummary" type="button" role="tab" aria-selected="true" data-role="summary">
-              待核查的 AI 摘要 <i class="role-dot" id="summaryDot" aria-hidden="true"></i>
+              摘要 <i class="role-dot" id="summaryDot" aria-hidden="true"></i>
             </button>
             <button class="role-tab" id="roleSource" type="button" role="tab" aria-selected="false" data-role="source">
-              原文证据 <i class="role-dot" id="sourceDot" aria-hidden="true"></i>
+              原文 <i class="role-dot" id="sourceDot" aria-hidden="true"></i>
             </button>
-            <span class="role-hint" id="roleHint">拖入或输入；一次只处理一个文件</span>
+            <span class="role-hint" id="roleHint"></span>
           </div>
 
-          <textarea id="composerText" rows="3" spellcheck="false" aria-label="材料文本"
-            placeholder="把 AI 摘要拖到这里，也可以直接输入或粘贴……"></textarea>
+          <textarea id="composerText" rows="2" spellcheck="false" aria-label="输入文本"
+            placeholder="拖入 AI 摘要"></textarea>
 
           <div class="composer-foot">
-            <div class="composer-tools" aria-label="输入工具">
-              <button class="s-tool" id="filePickBtn" type="button" title="在本地解析 PDF / DOCX / TXT（GitHub Pages 静态页不支持文件解析）">
+            <div class="composer-tools" aria-label="工具">
+              <button class="s-tool" id="filePickBtn" type="button" aria-label="拖入或选择 PDF / Word / 文本文件" title="PDF / Word / 文本（文件直读仅 localhost）">
                 <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 12V3m0 0L5.6 6.4M9 3l3.4 3.4M3.2 11.5v2.2a1.1 1.1 0 0 0 1.1 1.1h9.4a1.1 1.1 0 0 0 1.1-1.1v-2.2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                PDF / Word <span class="s-tool-note">本地解析</span>
               </button>
-              <button class="s-tool" id="exampleBtn" type="button">看虚构示例</button>
-              <button class="s-tool" id="settingsBtn" type="button">模型设置</button>
-            </div>
-            <div class="send-area">
-              <span class="send-hint" id="sendHint">⌘ / Ctrl + Enter</span>
-              <button class="s-send" id="sendBtn" type="submit" aria-label="开始核查">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5V4.5m0 0L5.5 9M10 4.5 14.5 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <button class="s-tool" id="exampleBtn" type="button" aria-label="载入虚构示例" title="虚构示例">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.2l1.55 4.15L14.7 8l-4.15 1.65L9 13.8l-1.55-4.15L3.3 8l4.15-1.65z" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="s-tool" id="settingsBtn" type="button" aria-label="模型设置" title="模型设置">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5.2h12M3 12.8h12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="6.7" cy="5.2" r="1.8" fill="#0d0d0d" stroke="currentColor" stroke-width="1.2"/><circle cx="11.3" cy="12.8" r="1.8" fill="#0d0d0d" stroke="currentColor" stroke-width="1.2"/></svg>
               </button>
             </div>
+            <button class="s-send" id="sendBtn" type="submit" aria-label="开始核查">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5V4.5m0 0L5.5 9M10 4.5 14.5 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
           </div>
           <input id="fileInput" type="file" accept=".txt,.md,.docx,.pdf" multiple hidden>
         </form>
 
-        <div class="suggestions">
-          <button class="s-ghost-pill" id="sampleBtn" type="button">看一个虚构示例 <span aria-hidden="true">↗</span></button>
-          <button class="s-ghost-pill" id="focusComposerBtn" type="button">拖入我的摘要</button>
-          <a class="s-research-link" href="research.html">这项设计背后的用户研究 <span aria-hidden="true">→</span></a>
-        </div>
-
-        <div class="s-error" id="composerError" role="alert" hidden></div>
-
-        <section class="capture-board" id="captureBoard" aria-live="polite" hidden>
-          <div class="capture-head">
-            <span class="capture-index">抓取</span>
-            <strong id="captureTitle">已收到文本</strong>
-            <span class="capture-state" id="captureState"></span>
-          </div>
-          <div class="capture-metrics" id="captureMetrics"></div>
-          <p class="capture-note" id="captureNote"></p>
-        </section>
+        <p class="intake-line" id="intakeLine" aria-live="polite" hidden></p>
+        <p class="s-error" id="composerError" role="alert" hidden></p>
       </div>
     </section>
 
     <section class="report" id="report" aria-labelledby="reportTitle" hidden>
       <div class="report-wrap">
-        <div class="report-head">
-          <div>
-            <p class="s-eyebrow">EVIDENCE REPORT</p>
-            <h2 id="reportTitle">逐句核查</h2>
-            <p class="report-meta" id="reportMeta"></p>
-          </div>
-          <div class="report-overall">
-            <span>初筛小结</span>
-            <p id="reportOverall"></p>
-          </div>
-        </div>
-        <div class="report-legend">
-          <span><i class="legend-pip ok"></i>有直接证据</span>
-          <span><i class="legend-pip warn"></i>需核对原文</span>
-          <span><i class="legend-pip bad"></i>与原文相反</span>
-          <span><i class="legend-pip neutral"></i>暂时无法判断</span>
-          <em>未标注的句子 ≠ 已核实 · 只评摘要与给定原文的关系，不评论文质量</em>
-        </div>
+        <h2 id="reportTitle"></h2>
+        <p class="report-meta" id="reportMeta"></p>
         <div class="report-list" id="reportList"></div>
-        <div class="report-foot">
-          <p>提醒是初筛，不是终审。点开每一条查看原子要素、原文线和保守改写；原文是否足够支持，仍由你判断。</p>
-          <button type="button" class="s-ghost-pill" id="backToComposerBtn">换一段文本再查 <span aria-hidden="true">↑</span></button>
-        </div>
-      </div>
-    </section>
-
-    <section class="how" id="how" aria-labelledby="howTitle">
-      <div class="how-wrap">
-        <p class="s-eyebrow">WHAT SITS BEHIND THE LENS</p>
-        <h2 id="howTitle">它不是在“联网查文献”。<br>它先把你给的材料读清楚。</h2>
-        <div class="how-grid">
-          <article>
-            <span class="how-no">01</span>
-            <h3>抓取</h3>
-            <p>拖入文本先在浏览器里数句段、章节名、<code>[n]</code> 引文和参考文献条目。Word / PDF 文件则交给本地服务直接解析。</p>
-            <small>文本：纯前端 · 文件：仅 localhost</small>
-          </article>
-          <article>
-            <span class="how-no">02</span>
-            <h3>识别文献</h3>
-            <p>当前只识别你粘贴的 References 表：编号 → 原文条目、第一作者、年份、DOI 字符串。引用标记与条目做一对一映射；<strong>没有接 Crossref / OpenAlex / PubMed 等外部数据库</strong>，也不做作者消歧。</p>
-            <small>这是文本结构解析，不是数据库身份核验</small>
-          </article>
-          <article>
-            <span class="how-no">03</span>
-            <h3>处理文件</h3>
-            <p>Word 用 <code>JSZip</code> 直读 OOXML，保留上标数字引文为 <code>[n]</code>；PDF 用 <code>pdfjs-dist</code> 文本层重建行与上标；扫描 PDF 没有文本层会明确报错。</p>
-            <small>不改原文件；PDF 的公式上标可能漏识并给出警告</small>
-          </article>
-          <article>
-            <span class="how-no">04</span>
-            <h3>模型与工具调用</h3>
-            <p>网页端是<strong>一次结构化 Chat Completions</strong>（JSON 输出），不是多轮 function-calling loop。<strong>DSH 插件</strong>另注册四个由 Agent 调用的 Host tools；工具执行和模型推理分属两层。</p>
-            <small>不要把“有 tools”说成“这个网页做了函数调用”</small>
-          </article>
-        </div>
-        <div class="how-links">
-          <a href="plugin/README.md">DSH 插件与四个 tools <span aria-hidden="true">↗</span></a>
-          <a href="docs/05_用户研究.md">假想用户研究底稿 <span aria-hidden="true">↗</span></a>
-          <a href="https://github.com/xianghaoyu2001/evidence-lens" target="_blank" rel="noreferrer">GitHub 源码 <span aria-hidden="true">↗</span></a>
-        </div>
+        <button type="button" class="report-back" id="backToComposerBtn" aria-label="换一段文本">↑</button>
       </div>
     </section>
   </main>
-
-  <footer class="s-footer">
-    <span>证据镜 Evidence Lens · 独立概念原型 · 非官方产品</span>
-    <span>有引用，不等于有证据。</span>
-  </footer>
 
   <div class="s-toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <div class="settings-layer" id="settingsModal" hidden>
     <div class="settings-scrim" data-close-settings></div>
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-      <button class="settings-close" type="button" data-close-settings aria-label="关闭模型设置">×</button>
-      <p class="s-eyebrow">MODEL ROUTE</p>
-      <h2 id="settingsTitle">接入模型</h2>
-      <p class="settings-lead">网页是一张空的核查台：填你自己的 OpenAI 兼容接口，或在本机运行 <code>node server.mjs</code> 走 localhost 代理。Key 只会发送到你填写的 endpoint。</p>
-      <div class="provider-row" aria-label="服务商预设">
+      <button class="settings-close" type="button" data-close-settings aria-label="关闭">×</button>
+      <h2 id="settingsTitle">模型</h2>
+      <div class="provider-row" aria-label="预设">
         <button type="button" class="provider-chip" data-provider="deepseek">DeepSeek</button>
         <button type="button" class="provider-chip" data-provider="openai">OpenAI</button>
         <button type="button" class="provider-chip" data-provider="openrouter">OpenRouter</button>
         <button type="button" class="provider-chip" data-provider="ollama">Ollama</button>
       </div>
       <form id="settingsForm" novalidate>
-        <label class="s-field">
-          <span>Base URL</span>
-          <input id="settingsBase" type="url" inputmode="url" placeholder="https://api.deepseek.com" spellcheck="false">
-        </label>
+        <label class="s-field"><span>Base URL</span><input id="settingsBase" type="url" inputmode="url" placeholder="https://api.deepseek.com" spellcheck="false"></label>
         <div class="s-field-row">
-          <label class="s-field">
-            <span>模型 ID</span>
-            <input id="settingsModel" type="text" placeholder="deepseek-flash" spellcheck="false">
-          </label>
-          <label class="s-field">
-            <span>API Key</span>
-            <input id="settingsKey" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false">
-          </label>
+          <label class="s-field"><span>模型</span><input id="settingsModel" type="text" placeholder="deepseek-flash" spellcheck="false"></label>
+          <label class="s-field"><span>Key</span><input id="settingsKey" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false"></label>
         </div>
-        <label class="s-check">
-          <input id="settingsRemember" type="checkbox">
-          <span>在本浏览器记住 Key（localStorage）；不勾选则只在当前标签页</span>
-        </label>
+        <label class="s-check"><input id="settingsRemember" type="checkbox"><span>记住 Key</span></label>
         <p class="settings-error" id="settingsError" role="alert" hidden></p>
         <div class="settings-actions">
-          <button class="s-text-btn" id="clearSettingsBtn" type="button">清空设置</button>
+          <button class="s-text-btn" id="clearSettingsBtn" type="button">清空</button>
           <span class="settings-spacer"></span>
-          <button class="s-ghost-pill" type="button" data-close-settings>先不设置</button>
-          <button class="s-solid-btn" type="submit">保存并返回</button>
+          <button class="s-solid-btn" type="submit">保存</button>
         </div>
       </form>
-      <p class="settings-note">推荐 <code>deepseek-flash</code>：这是 reasoning 模型，输出预算已设为 16384，避免 JSON 因思考 token 被截断。不同服务商可用模型以控制台为准。</p>
     </section>
   </div>
 

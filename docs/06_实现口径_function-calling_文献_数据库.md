@@ -19,6 +19,7 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 - `/api/llm` 是 loopback 透传代理：只把 Authorization 头与 payload 转发给你填的 endpoint，不存储、不记正文/密钥。
 - 网页的“抓取”是浏览器内正则/计数；引文校验是本地字符串比对，不是模型函数调用。
 - 所以不能说“这个网页用 function calling 跑了工具”。
+- 新版没有另写一套：`studio.js` 直接 import `plugin/lib/prompts.mjs` 与 `plugin/lib/audit.mjs`；本地上传接口也直接 import `plugin/lib/docx.mjs` / `pdf.mjs`。共享的是**函数和协议模块**，DSH Agent 侧仍通过 tools registry 调同一套实现。
 
 ### 1.2 DSH 插件：是 Host tool registry，不是 OpenAI tools 参数的循环
 
@@ -89,4 +90,3 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 **当前限制陈述（可直接用来答面试）**：
 
 > “网页端目前是单轮结构化模型调用，没有做多轮 function calling；工具调用是在 DSH 插件层做的。文献识别目前是本地解析，不是数据库检索：Word 用 JSZip 读 OOXML 上标引文，PDF 用 pdfjs-dist 文本层；把数字引文映射到你给的 References 表。没有接 Crossref/OpenAlex/PubMed，因此不能声称我验证了文献真实性。模型只收到给定材料和摘要；引文逐字校验是本地代码，不是模型自证。”
-
