@@ -23,7 +23,7 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 
 ### 1.2 DSH 插件：是 Host tool registry，不是 OpenAI tools 参数的循环
 
-`plugin/index.js` 通过 `ctx.tools.register(tool)` 注册四个有 JSON Schema 的 Agent 工具：
+`plugin/index.js` 通过 `ctx.tools.register(tool)` 注册五个有 JSON Schema 的 Agent 工具；同一插件还用 `ctx.skills.register(...)` 把 `ref-check` 与 `chi-review` 两个技能装入 DSH 的 skill catalog：
 
 | 工具 | 模型/Agent 用它做什么 | Host 侧实际执行 |
 |---|---|---|
@@ -31,6 +31,7 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 | `evidence_lens_extract_citations` | 要引文→文献→上下文映射 | `doc.references` / `doc.citations` 本地映射 |
 | `evidence_lens_summarize_document` | 要一段可核查的中文摘要 | 调 DSH `llm` 服务（本 profile 为 `deepseek-account/deepseek-flash`） |
 | `evidence_lens_audit_document` | 要完整核查与报告 | 读文件 → 必要时代写摘要 → 模型 → 解析/校验 → 写本地 JSON+MD |
+| `evidence_lens_ref_check` | 要核验参考文献是否真实存在、元数据是否匹配 | 运行内置 `ref-check` 技能脚本：Crossref / arXiv / DataCite |
 
 这层是 **Agent 可以调用的工具**：在 DSH 会话里模型可以选工具并把 JSON 参数交给 Host，Host 执行后把结果还给 Agent。它没有调用 DeepSeek API 的 `tools` 字段；实际传输由 DSH 的 pi-ai 适配层负责。可以叫 tool use / agent tools，但不要把它和“网页做了 function calling”混为一谈。
 
@@ -62,17 +63,14 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 
 ## 3. 接入了什么数据库？
 
-**目前没有接入任何外部文献数据库。**
-
-- 没有 Crossref、OpenAlex、PubMed、Semantic Scholar、CNKI 查询；
-- 没有向量库、嵌入模型、全文索引或 RAG；不联网检索文献；
+- **新首页的“逐句证据核查”本身不查数据库**：它只对照你提供的摘要和原文；One-shot JSON Chat Completions 仍如 1.1 所述，不是 function-calling loop。网页没有向量库、嵌入模型、全文索引、RAG、OpenAlex/PubMed/Semantic Scholar 查询。
+- **DSH 插件新增了可选的实名核验工具**：`evidence_lens_ref_check` 执行内置的 `ref-check` 技能脚本（vendored，MIT）。它只发送**参考文献条目**（不发送正文/摘要），把 DOI 送 **Crossref**，把 arXiv ID 送 **arXiv API**，arXiv DOI 走 arXiv，Crossref 404 时回退 **DataCite**；再将整条引文与官方标题做 best-window 比对、核对年份，输出 `OK / REVIEW / MISMATCH / FAIL / ARXIV / NODOI`。
+- **实测**：AlphaFold 的 DOI → Crossref `OK` (score 1.0)，Attention Is All You Need 的 arXiv ID → arXiv `OK`，无 DOI 书章 → `NODOI`。工具仅核验参考文献元数据，不能证明该文献支持正文中的某个具体主张。
 - 没有服务器数据库。浏览器只有 localStorage（模型设置/可选记住 Key、旧版核对记录）；DSH 插件解析缓存仅在本进程内存，报告是你指定工作区的 JSON/Markdown 文件。
 
-所以当前只能说“抽取了用户提供的参考文献表并做了编号映射”，不能说“通过数据库核实了文献真实性”或“找到了论文”。 
+### 还没接的
 
-### 若下一步要验证文献元数据
-
-可以接 DOI/PMID/arXiv 做实体解析：Crossref / OpenAlex / PubMed 验证 existence、作者、年份、期刊；再单独做撤稿检查。必须说明：**元数据存在/匹配只证明这条参考文献真实存在，不能证明它支持正文摘要。** 这属于尚未实现的路线，不是现在的能力。
+PMID/PubMed、OpenAlex、Semantic Scholar、CNKI、撤稿检查与多数据库交叉核验；作者–年份式参考文献的自动抽取。`OK` 只回答“元数据存在且匹配”，不回答“引用是否支持正文”。
 
 ## 4. 具体用什么工具
 
@@ -84,9 +82,10 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 | 引用校验 | 自有 JS（NFKC、去标记/空白规范化） | 模型引文是否在给定原文逐字存在；缺失自动降级 | `plugin/lib/audit.mjs` |
 | 模型 | OpenAI 兼容 Chat Completions 或 DSH pi-ai | 摘要生成/逐句证据核查（单次结构化输出） | 网页 `studio.js` / 旧 `app.js` / `plugin/lib/llm.mjs` |
 | 文件上传 | 本地 Node server `/api/extract` | 浏览器把原始 PDF/Word 字节交给本地解析；不经过云端转换器 | `server.mjs` |
-| Agent tools | DSH `ctx.tools.register` | 四工具供 Agent 选择调用并写本地报告 | `plugin/index.js` |
+| 参考文献真实性 | 内置 `ref-check`（Crossref / arXiv / DataCite） | DOI/arXiv 标识解析、官方标题/年份比对、分类报告 | `plugin/lib/refcheck.mjs`；`plugin/skills/ref-check/scripts/check_refs.py` |
+| Agent tools & skills | DSH `ctx.tools.register` + `ctx.skills.register` | 五个工具 + `ref-check` / `chi-review` 两个内置技能 | `plugin/index.js`、`plugin/lib/skills.mjs`、`plugin/skills/` |
 | 测试 | Playwright + 本地 OpenAI-compatible mock | 端到端形状、降级、上传、报告等 | `tests/` |
 
 **当前限制陈述（可直接用来答面试）**：
 
-> “网页端目前是单轮结构化模型调用，没有做多轮 function calling；工具调用是在 DSH 插件层做的。文献识别目前是本地解析，不是数据库检索：Word 用 JSZip 读 OOXML 上标引文，PDF 用 pdfjs-dist 文本层；把数字引文映射到你给的 References 表。没有接 Crossref/OpenAlex/PubMed，因此不能声称我验证了文献真实性。模型只收到给定材料和摘要；引文逐字校验是本地代码，不是模型自证。”
+> “网页端目前是单轮结构化模型调用，没有做多轮 function calling；工具调用是在 DSH 插件层做的。正文引文识别是本地解析：Word 用 JSZip 读 OOXML 上标引文，PDF 用 pdfjs-dist 文本层，把数字引文映射到 References 表。真实数据库核验是插件里新增的 `evidence_lens_ref_check`：仅对参考文献条目查 Crossref/arXiv/DataCite 元数据，输出 OK/REVIEW/MISMATCH 等。它证明元数据是否匹配，不证明引文支撑正文。没有接 PubMed/OpenAlex/CNKI 或向量检索。引文是否在给定原文逐字出现，是本地校验，不是模型自证。”

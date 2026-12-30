@@ -7,6 +7,7 @@
  * and evidence-sufficiency auditing. No API key is embedded in this package.
  */
 import { buildEvidenceLensTools } from "./lib/tools.mjs";
+import { bundledSkillRegistrations } from "./lib/skills.mjs";
 
 export const name = "evidence-lens";
 export const inject = ["tools"];
@@ -15,6 +16,10 @@ export function apply(ctx, config = {}) {
   const disposers = [];
   const tools = buildEvidenceLensTools(ctx, config);
   for (const tool of tools) disposers.push(ctx.tools.register(tool));
+  const skills = typeof ctx.get === "function" ? ctx.get("skills") : undefined;
+  if (skills && typeof skills.register === "function") {
+    for (const skill of bundledSkillRegistrations()) disposers.push(skills.register(skill));
+  }
   if (typeof ctx.on === "function") {
     ctx.on("dispose", () => {
       for (const dispose of disposers) {

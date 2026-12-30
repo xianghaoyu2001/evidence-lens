@@ -9,3 +9,5 @@
         model: deepseek-flash
         summaryMaxTokens: 8192
         auditMaxTokens: 16384
+        # Optional: absolute Python path for evidence_lens_ref_check. Empty → DSH bundled Python.
+        python: ''

@@ -1,6 +1,6 @@
 {
   "name": "dsh-evidence-lens",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Evidence Lens for DSH — direct DOCX/PDF reading, citation mapping, and AI evidence-sufficiency audits.",
   "type": "module",
@@ -15,8 +15,10 @@
     "lib",
     "locale",
     "icon.svg",
+    "skills",
     "cordis.patch.yml",
     "README.md",
+    "THIRD_PARTY_NOTICES.md",
     "docs",
     "package.json"
   ],

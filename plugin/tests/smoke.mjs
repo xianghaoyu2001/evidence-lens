@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
 import { buildEvidenceLensTools } from "../index.js";
+import { bundledSkillRegistrations } from "../lib/skills.mjs";
 import { parseDocx } from "../lib/docx.mjs";
 import { postProcessAudit, splitSummary, statusCounts } from "../lib/audit.mjs";
 
@@ -45,6 +46,13 @@ ${paragraph([run("Thanks to nobody; this is a synthetic fixture.")])}
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), "evidence-lens-plugin-test-"));
 try {
+  const bundledSkills = bundledSkillRegistrations();
+  assert.deepEqual(bundledSkills.map((s) => s.name), ["ref-check", "chi-review"]);
+  assert.match(bundledSkills[0].content, /Crossref/);
+  assert.match(bundledSkills[1].content, /CHI 审稿全流程/);
+  assert.ok(bundledSkills[0].resourceBase.path.endsWith("ref-check\\") || bundledSkills[0].resourceBase.path.endsWith("ref-check/"));
+  console.log("  ✓ bundled DSH skills: ref-check + chi-review registered resources resolve");
+
   const docx = path.join(tmp, "synthetic.docx");
   const bytes = await makeDocx(docx);
   const parsed = await parseDocx(bytes, "synthetic.docx");
@@ -115,7 +123,7 @@ try {
   });
   assert.deepEqual(tools.map((t) => t.name), [
     "evidence_lens_read_document", "evidence_lens_extract_citations",
-    "evidence_lens_summarize_document", "evidence_lens_audit_document"
+    "evidence_lens_summarize_document", "evidence_lens_audit_document", "evidence_lens_ref_check"
   ]);
   const exec = { agent: { session: { header: { cwd: tmp } } } };
   const summaryResult = await tools[2].execute({ file: "synthetic.docx" }, exec);

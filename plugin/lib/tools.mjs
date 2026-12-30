@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ingestDocument, summarizeDocumentForTool, resolveFilePath, makeSnippet } from "./documents.mjs";
+import { runRefCheck } from "./refcheck.mjs";
 import { generateText } from "./llm.mjs";
 import { buildSummaryUser, buildAuditUser, SUMMARY_SYSTEM, AUDIT_SYSTEM, PROMPT_VERSION } from "./prompts.mjs";
 import { splitSummary, parseModelJson, postProcessAudit, statusCounts, STATUS_META, renderMarkdownReport } from "./audit.mjs";
@@ -11,7 +12,8 @@ function resolveConfig(config) {
     provider: typeof config?.provider === "string" && config.provider ? config.provider : "deepseek-account",
     model: typeof config?.model === "string" && config.model ? config.model : "deepseek-flash",
     summaryMaxTokens: Number.isInteger(config?.summaryMaxTokens) ? config.summaryMaxTokens : 8192,
-    auditMaxTokens: Number.isInteger(config?.auditMaxTokens) ? config.auditMaxTokens : 16384
+    auditMaxTokens: Number.isInteger(config?.auditMaxTokens) ? config.auditMaxTokens : 16384,
+    python: typeof config?.python === "string" ? config.python : ""
   };
 }
 
@@ -79,6 +81,18 @@ function renderAudit(value) {
   }
   lines.push("", `报告：${value.reportMarkdown}`);
   lines.push(`结构化结果：${value.reportJson}`);
+  return lines.join("\n");
+}
+
+function renderRefCheck(value) {
+  const c = value.counts || {};
+  const lines = [];
+  lines.push(`参考核验（ref-check）：${value.checked}/${value.totalReferences} 条${value.truncated ? "（已截断）" : ""}`);
+  lines.push(`状态：${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(" · ") || "无结果"}`);
+  lines.push("这是参考文献元数据核验：OK ≠ 该文献支持正文中的具体主张。");
+  lines.push("");
+  lines.push(value.raw);
+  if (value.stderr) lines.push("", `stderr: ${value.stderr}`);
   return lines.join("\n");
 }
 
@@ -208,6 +222,30 @@ export function buildEvidenceLensTools(ctx, rawConfig) {
         sentenceCount: splitSummary(summary).length,
         summary
       });
+    }
+  };
+
+  const verifyReferences = {
+    name: "evidence_lens_ref_check",
+    description: "用内置的 ref-check 技能核验参考文献元数据：把每条 DOI 送 Crossref（arXiv DOI 转 arXiv/DataCite），把整条引文与官方标题/年份做模糊比对，输出 OK / REVIEW / MISMATCH / FAIL / ARXIV / NODOI。需要网络，逐条请求较慢；只发送参考文献条目，不发送全文。元数据存在或匹配不等于它支持正文主张。",
+    parameters: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "先前由 evidence_lens_read_document 读过的原始 .docx / .pdf 路径。" },
+        max_references: { type: "integer", description: "可选：最多核验前多少条（默认全部，最多300）。大批参考文献耗时长，可先核验子集。" }
+      },
+      required: ["file"]
+    },
+    output: { ...OUTPUT, render: textRenderer(renderRefCheck) },
+    timeoutMs: 900000,
+    async execute(args, exec) {
+      const record = await ingestDocument(args.file, cwdOf(exec));
+      const result = await runRefCheck(record, {
+        maxReferences: Number.isInteger(args.max_references) ? args.max_references : undefined,
+        python: cfg.python,
+        signal: exec?.signal
+      });
+      return toPlainJson(result);
     }
   };
 
@@ -365,5 +403,5 @@ export function buildEvidenceLensTools(ctx, rawConfig) {
     }
   };
 
-  return [readDocument, extractCitations, summarizeDocument, auditDocument];
+  return [readDocument, extractCitations, summarizeDocument, auditDocument, verifyReferences];
 }

@@ -34,12 +34,13 @@
 
 ### 2.1 DSH 插件 + tools：把“粘贴文本”推进到可直接读 Word / PDF
 
-本仓库 [`plugin/`](plugin/README.md) 是一个已在本机 DSH `0.3.0-rc.4` 安装并验证的 Host 插件，注册四个 Agent 可直接调用的工具：
+本仓库 [`plugin/`](plugin/README.md) 是一个已在本机 DSH `0.3.0-rc.4` 安装并验证的 Host 插件，注册五个 Agent 可直接调用的工具，并把两个 MIT 技能装入 DSH skill catalog：
 
 - `evidence_lens_read_document`：直接读原始 `.docx` / `.pdf`，不要求先转 txt；返回题名、摘要、章节、参考文献、文中引文与未解析编号。
 - `evidence_lens_extract_citations`：建立数字引文 `[n]` → 参考文献 → 原句上下文的映射；支持保存完整 JSON。
 - `evidence_lens_summarize_document`：用当前 DSH 的 LLM 路由生成中文 AI 摘要。
 - `evidence_lens_audit_document`：一条命令完成 读原件 → 生成摘要（若未提供）→ 逐句证据核查 → 引文逐字校验/自动降级 → 写 Markdown + JSON 报告。
+- `evidence_lens_ref_check`：内置 `ref-check` 技能，仅把参考文献条目送 Crossref / arXiv / DataCite 验证 DOI、arXiv 与标题/年份元数据，输出 `OK / REVIEW / MISMATCH / FAIL / ARXIV / NODOI`。它只证明条目是否存在且匹配，不证明引文支持正文主张。
 
 **直接读取而非手动转换**：
 
@@ -67,7 +68,7 @@
 - **网页端没有做多轮 function calling**：新首页和旧版都是一次 Chat Completions + JSON 输出；不发送 `tools`、不处理 `tool_calls`。
 - **DSH 插件是 Agent tools 层**：通过 `ctx.tools.register` 注册四个 JSON Schema 工具，由 DSH Agent 调用；不是直接给 DeepSeek API 传 `tools` 的循环。
 - **“识别文献”目前是本地解析**：Word 用 JSZip 读 OOXML 的段落与上标 run；PDF 用 pdfjs-dist 读文本层并按坐标重建行；引文数字与 References 表编号做映射，抽 DOI 字符串/年份/第一作者片段。不是现实文献实体识别，不做作者消歧。
-- **没有接入任何外部数据库**：没有 Crossref、OpenAlex、PubMed、Semantic Scholar、向量库或 RAG；也没有 OCR。元数据核验属于下一步，不是现有能力。
+- **数据库核验已在插件层接入**：`evidence_lens_ref_check` 使用 vendored `ref-check` 技能脚本查询 **Crossref、arXiv、DataCite**；仅发送参考文献条目。网页逐句核查本身仍不查数据库，也没有 OpenAlex/PubMed/CNKI、向量库或 RAG、OCR。`ref-check` 与 `chi-review`（CHI/HCI 审稿全流程）均已 vendored 到 `plugin/skills/` 并注册进 DSH skill catalog。
 
 详细到代码入口与限制问答：[`docs/06_实现口径_function-calling_文献_数据库.md`](docs/06_实现口径_function-calling_文献_数据库.md)。
 
@@ -136,7 +137,7 @@ Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本�
 | [server.mjs](server.mjs) | 零依赖静态服务、loopback `/api/llm`、`/api/extract` 本地 DOCX/PDF 直读 |
 | [prompts/sufficiency_check.md](prompts/sufficiency_check.md) | 页面实际使用的 system prompt / user 模板及降级规则（v1.2） |
 | [research.html](research.html) / [research.css](research.css) / [docs/05_用户研究.md](docs/05_用户研究.md) | **假想用户研究**：公开依据、研究问题、合成访谈、四个设计信号、v1.1→v1.2 决策单、真实研究计划；明确区分合成与实测 |
-| [plugin/README.md](plugin/README.md) · [plugin/](plugin) | **DSH Host 插件**：直接 DOCX/PDF 读取、参考文献/引文映射、摘要生成、证据核查四工具；自带离线 smoke test |
+| [plugin/README.md](plugin/README.md) · [plugin/](plugin) | **DSH Host 插件**：直接 DOCX/PDF 读取、引文映射、摘要生成、证据核查、Crossref/arXiv 参考核验五工具；内置 `ref-check`、`chi-review` 两个 MIT 技能；离线 smoke test |
 | [docs/06_实现口径_function-calling_文献_数据库.md](docs/06_实现口径_function-calling_文献_数据库.md) | 直答 function calling、文献识别、数据库、PDF/Word/引文工具；明确做了什么、没做什么 |
 | [docs/01_公司与竞品研究.md](docs/01_公司与竞品研究.md) | **先查资料**：深势 / 玻尔公开事实、招聘题解读、Consensus / scite、8 个 GitHub 开源项目与 1 个 EMNLP 研究 demo |
 | [docs/02_产品方案.md](docs/02_产品方案.md) | **详细产品方案**：五态、交互、嵌入玻尔路径、Prompt 设计、8 周路线、风险 |

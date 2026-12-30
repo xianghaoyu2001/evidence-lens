@@ -2,7 +2,7 @@
 
 把 Evidence Lens 从浏览器工作台推进到 **DeepSeek Harness 的 Host 工具层**：Agent 可以直接读原始 `DOCX` / `PDF`，自己生成中文摘要，再逐句核查摘要的证据充分性并写出报告；不需要先把论文手工转成 txt，也不需要把摘要逐段复制给小工具。
 
-## 它注册的四个工具
+## 它注册的五个工具 + 两个内置技能
 
 | 工具 | 作用 |
 |---|---|
@@ -10,12 +10,22 @@
 | `evidence_lens_extract_citations` | 解析数字编号引文与参考文献表，返回 `编号 → 第一作者/年份 → 引用上下文`；可保存完整映射 JSON。 |
 | `evidence_lens_summarize_document` | 用已配置的 DSH 模型路由，从原文生成中文 AI 摘要，供随后的核查使用。 |
 | `evidence_lens_audit_document` | 完整流水线：直接读原件 →（如未给摘要）生成摘要 → 逐句证据判断 → 原文引文逐字校验/自动降级 → 写 JSON + Markdown 报告。 |
+| `evidence_lens_ref_check` | 新增：调用内置的 `ref-check` 技能脚本，把参考文献的 DOI 送 Crossref、arXiv ID 送 arXiv（arXiv DOI 走 DataCite），逐条比官方标题/年份并给出 `OK / REVIEW / MISMATCH / FAIL / ARXIV / NODOI`。仅发送参考文献条目；需要网络。 |
 
 在 DSH 新会话里可以直接说：
 
 > 用证据镜核查 `D:\papers\my_manuscript.docx`，生成摘要并做逐句证据充分性检查，报告写到 `E:\reports`。
 
 也可以自己先调 `evidence_lens_summarize_document` 得到摘要，再交给 `evidence_lens_audit_document` 的 `summary_file` 或 `summary` 参数。
+
+### 内置技能（可直接 `skill` 加载）
+
+`plugin/skills/` 里 vendored 了两个 MIT 技能的完整原文和辅助脚本，`index.js` 用 `ctx.skills.register(...)` 把它们放进当前 DSH 的 skill catalog：
+
+- **`ref-check`** — [Imad7777/ref-check](https://github.com/Imad7777/ref-check)（commit `d81e410…`）。参考文献真实性核验：DOI→Crossref，arXiv→arXiv/DataCite，标题最佳滑窗比对，年份核对，输出 `OK/REVIEW/MISMATCH/FAIL/ARXIV/NODOI`。对应工具：`evidence_lens_ref_check`。
+- **`chi-review`** — [Imad7777/CHI-Review](https://github.com/Imad7777/CHI-Review)（commit `db051de…`）。CHI/HCI 审稿全流程（撰写 / 自查 / 外部审查三模式），带证据核验 grep 清单、PCS 填写、评分纪律、反驳预案和行号定位脚本。
+
+原作者的完整 MIT 许可、来源与本地小改记录固定在 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)：技能正文保留原意，仅按项目用词要求替换了 3 处中文措辞并在末尾附上本地路径。`chi-review/scripts/locate_lines.py` 需要 `pymupdf>=1.24`；`check_refs.py` 只用 Python 标准库。`evidence_lens_ref_check` 只把参考文献条目发给外部 API，不发送摘要/正文；返回的 `OK` 只表示元数据匹配，不代表文献支持正文主张。DOI/arXiv 识别依赖参考文献表中已有这些标识；无 DOI 的条目返回 `NODOI`，不判失败。
 
 ## 它是如何“直接读取”的
 
@@ -37,6 +47,7 @@
     model: deepseek-flash
     summaryMaxTokens: 8192
     auditMaxTokens: 16384
+    python: ''   # 可选；留空时用 DSH bundled Python 或 PATH 上的 Python
 ```
 
 要换成其他 pi-ai / OpenAI 兼容路由，在 DSH 的 Models 设置里配置好 provider，然后把 `provider` / `model` 改到你的 profile 的 `cordis.patch.yml`（或在单个工具调用里用同名参数覆盖）。可用 DSH 的凭据/Models 管理入口保存 key，无需也**不要把 key 写进本插件目录或源码**。
@@ -54,7 +65,7 @@ npm install
 
 - 用 Plugins / Add plugin 选择这个本地目录；或
 - 用 `plugin_manager` `install_bundle`，target 为 `plugin/` 的绝对路径；
-- 安装后在新会话里四个 `evidence_lens_*` 工具会出现。本仓库的开发 profile 已经安装并启用（DSH `0.3.0-rc.4`）。
+- 安装后在新会话里五个 `evidence_lens_*` 工具与 `ref-check` / `chi-review` 技能会出现。本仓库的开发 profile 已经安装并启用（DSH `0.3.0-rc.4`）。
 
 插件的 `engines.dsh` 是 `^0.3.0-rc.4`；更老版本可能缺少 `ctx.llm.stream` / 当前工具 registry API。
 
@@ -75,11 +86,11 @@ cd plugin
 npm test
 ```
 
-`tests/smoke.mjs` 用临时构造的 DOCX（含 Word 上标引文与参考文献）和一个假的 DSH LLM 路由测试：直读摘要、文献/引文映射、完整 audit 流水线、不可定位引文自动降级、报告写出。测试不调用外部网络、不需要真实 API Key。
+`tests/smoke.mjs` 用临时构造的 DOCX（含 Word 上标引文与参考文献）和一个假的 DSH LLM 路由测试：两个内置技能的注册/资源、直读摘要、文献/引文映射、完整 audit 流水线、不可定位引文自动降级、报告写出。测试不调用外部网络、不需要真实 API Key。`ref-check` 的真实网络核验另做过 smoke：AlphaFold DOI → Crossref `OK 1.0`，Attention Is All You Need arXiv → `OK 1.0`，无 DOI 书章 → `NODOI`。
 
 ## 这个插件的适用范围与限制
 
 - 不是独立 agent 进程：它是 **Agent 的工具层**。用户把原始文件给 DSH Agent，Agent 选择 `evidence_lens_*` 工具来读取、生成、核查与写报告。
 - 单次审计把原文送入当前配置的模型路由（这会消耗 token，请确认手稿允许发送给该服务）。不做自动上传；不将原文写到报告以外。
 - 当前是单文件、数字编号引文的原型：多文件补充材料、作者–年份、跨论文多来源冲突和图像 OCR 都未实现；不能把它当正式科研诚信系统。
-- 本仓库的公开页面只是界面原型；**直接读取原始 Word/PDF 的能力在 `plugin/` 的 Host 工具中**。浏览器静态页仍只接受粘贴文本，因为纯前端没有读取你本机任意文件的权限。
+- 本仓库公开页面可拖文本；PDF/Word 直读仅在本地 `server.mjs`（`/api/extract`）或 DSH Host 工具中，因为纯前端没有读取你本机任意文件的权限。
