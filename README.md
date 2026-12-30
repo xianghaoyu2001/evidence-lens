@@ -23,7 +23,7 @@
 ## 2. 当前已经实现的真实功能
 
 - **新版首页：只留必要的东西**。纯黑底；左上小字标、右上一颗模型状态；巨型 `EVIDENCE LENS` 字标后面是发光透镜锚点；一句「拿不准的句子，拖进来。」；下面只有一个圆角对话框。旧版的导航、说明文、研究长文、分层栏目、slogan 全部移出首屏，留在 `classic.html` / 文档。
-- **拖入文本即抓取**。对话框只有「摘要」「原文」两个标签：短文本自动进摘要，长文/带章节和 References 的自动进原文，两处互不覆盖；拖入后只显示一行计数（如 `摘要 2 句 · 20 字`、`原文 193 字 · 2 文献 · 4 节`）。PDF / Word 上传走本地 `/api/extract`（仅 localhost；静态页只支持文本）。
+- **拖入文本或论文即抓取**。对话框只有「摘要」「原文」两个标签：短文本自动进摘要，长文/带章节和 References 的自动进原文，两处互不覆盖；拖入后只显示一行计数（如 `摘要 2 句 · 20 字`、`原文 193 字 · 2 文献 · 4 节`）。PDF / Word 上传走本地 `/api/extract`（仅 localhost；静态页只支持文本）；若论文带有 Abstract 且摘要槽为空，会自动填入 Abstract 作为待核查摘要，并把这段从原文证据里去掉，避免摘要自己证明自己。
 - **结果也只保留需要的**。标题只显示「3 处需核对」；5 条句子全部默认折叠；展开才有「原因 / 要素 / 原文 / 改写」和复制按钮。逐字校验与自动降级继续复用 `plugin/lib/audit.mjs`。
 - **独立 Agent 模式**。本地 `node server.mjs` 提供 `/api/agent`：服务端用项目依赖里的 `@deepseek-ai/dsh` 启动隔离的 headless profile，把摘要与原文落地成工作区文本，DSH Agent 在自己的一轮轮循环里调用 `evidence_lens_audit_document` 等工具，随后读取工具写出的 JSON 报告回填现有折叠界面。报告下方可继续追问同一会话，并展开查看每次工具调用。GitHub Pages 没有 Node，仍回退为单轮直连。
 - **旧版白纸工作台仍保留在 [classic.html](classic.html)**：含 v1.2 的读前先看、核查范围、读者核对记录、JSON 导出、评估蓝图；它是深入评审版，不是新首页。
@@ -153,7 +153,7 @@ Windows 也可以双击 `start-local.bat`（需要 PATH 中有 `node`）。本�
 
 ```bash
 npm install                 # 安装内嵌 @deepseek-ai/dsh、jszip、pdfjs-dist、playwright-core
-npm test                    # 自动启动隔离端口的 app + mock provider，跑 27 项 E2E 检查后关闭
+npm test                    # 自动启动隔离端口的 app + mock provider，跑 28 项 E2E 检查后关闭
 npm run agent:check         # 用项目内 @deepseek-ai/dsh 离线 boot 隔离 profile（无 Key，停在缺失凭据门）
 
 cd plugin && npm install && npm test   # DSH 插件：DOCX 直读、引文映射、假 LLM 的完整 audit + 降级

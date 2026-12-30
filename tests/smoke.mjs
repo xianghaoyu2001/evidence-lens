@@ -360,6 +360,19 @@ try {
   assert.match(await studio.locator(".agent-thread .agent-msg.is-user").innerText(), /请再谨慎一点/);
   assert.match(await studio.locator("#agentTraceSummary").innerText(), /Agent · 3 次工具调用/);
   ok("独立 Agent：内嵌 DSH 内核经多轮会话调用证据镜工具，写出报告，并支持同一会话继续追问");
+
+  await studio.reload({ waitUntil: "networkidle" });
+  await studio.locator("#fileInput").setInputFiles(path.resolve("tests/fixtures/synthetic-sleep.docx"));
+  await studio.waitForFunction(() => document.querySelector("#roleSummary").getAttribute("aria-selected") === "true" && document.querySelector("#intakeLine").innerText.includes("摘要 2 句"));
+  assert.equal((await studio.locator("#roleHint").innerText()).trim(), "就绪");
+  assert.match(await studio.locator("#composerText").inputValue(), /This randomized trial included 120 adults/);
+  assert.match(await studio.locator("#intakeLine").innerText(), /原文\s+287 字 · 2 文献 · 2 引文/);
+  await studio.locator("#roleSource").click();
+  assert.equal((await studio.locator("#composerText").inputValue()).includes("Sleep improved by 2 points with the walking program."), false);
+  await studio.locator("#sendBtn").click();
+  await studio.waitForFunction(() => !document.querySelector("#report").hidden && document.querySelector("#reportMeta").textContent.includes("mock-good"), null, { timeout: 20000 });
+  assert.equal((await studio.locator("#composerError").innerText()).includes("还缺摘要"), false);
+  ok("拖入论文 DOCX：自动取 Abstract 为待核查摘要，并将摘要从原文证据去掉后直接核查，不再报还缺摘要");
   await studioContext.close();
 
   const studioMobileContext = await browser.newContext({ viewport: { width: 390, height: 844 } });

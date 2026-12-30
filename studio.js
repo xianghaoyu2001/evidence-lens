@@ -73,6 +73,7 @@ const state = {
   sourceMeta: null,
   summaryEdited: false,
   sourceEdited: false,
+  summaryAutoFilled: false,
   result: null,
   resultMode: null,
   resultMeta: null,
@@ -318,6 +319,7 @@ function setRoleText(role, text) {
     state.sourceMeta = null;
   } else {
     state.summaryText = text;
+    state.summaryAutoFilled = false;
   }
 }
 
@@ -745,6 +747,7 @@ async function loadExample() {
     const demo = await getDemo();
     resetResultOnEdit();
     state.summaryText = demo.DEMO_SUMMARY;
+    state.summaryAutoFilled = false;
     state.sourceText = demo.DEMO_SOURCE;
     state.sourceMeta = null;
     state.activeRole = "summary";
@@ -803,17 +806,31 @@ async function attachFile(file) {
     const result = await extractFile(file);
     resetResultOnEdit();
     syncTextarea();
-    state.sourceText = result.text;
+    const documentMeta = result.meta?.document;
+    const abstract = typeof documentMeta?.abstract === "string" ? documentMeta.abstract.trim() : "";
+    const takeAbstract = Boolean(abstract) && (!state.summaryText.trim() || state.summaryAutoFilled);
+    let sourceText = result.text;
+    if (takeAbstract) {
+      // An uploaded paper's Abstract is a useful default for "what do we check?",
+      // but it must not also remain in the evidence source (that would self-verify).
+      const at = sourceText.indexOf(abstract);
+      if (at >= 0) sourceText = (sourceText.slice(0, at).replace(/\s+$/, "") + "\n\n" + sourceText.slice(at + abstract.length).replace(/^\s+/, "")).trim();
+      state.summaryText = abstract;
+      state.summaryAutoFilled = true;
+      state.activeRole = "summary";
+    } else {
+      state.activeRole = "source";
+    }
+    state.sourceText = sourceText;
     state.sourceMeta = result.meta;
-    state.activeRole = "source";
-    dom.textarea.value = state.sourceText;
+    dom.textarea.value = state.activeRole === "summary" ? state.summaryText : state.sourceText;
     updateRoleTabs();
     resizeTextarea();
     renderCapture();
     clearError();
-    if (result.meta?.document) {
-      const d = result.meta.document;
-      showToast(`${file.name} · ${d.citationSummary?.referenceCount ?? "?"} 文献`, 3200);
+    if (documentMeta) {
+      const d = documentMeta;
+      showToast(`${file.name}${takeAbstract ? " · 已取摘要" : ""} · ${d.citationSummary?.referenceCount ?? "?"} 文献`, 3600);
     } else {
       showToast(file.name);
     }
@@ -928,6 +945,7 @@ function bindEvents() {
     resetResultOnEdit();
     clearError();
     syncTextarea();
+    if (state.activeRole === "summary") state.summaryAutoFilled = false;
     if (state.activeRole === "source") state.sourceMeta = null;
     updateRoleTabs();
     renderCapture();
