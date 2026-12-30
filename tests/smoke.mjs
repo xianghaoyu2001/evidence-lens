@@ -5,6 +5,7 @@ import path from "node:path";
 
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const BASE = process.env.BASE_URL || "http://127.0.0.1:4173";
+const LEGACY = `${BASE}/classic.html`;
 const MOCK_BASE = process.env.MOCK_BASE_URL || "http://127.0.0.1:4199/v1";
 const OUT = path.resolve("test-results");
 await mkdir(OUT, { recursive: true });
@@ -32,7 +33,7 @@ try {
   // -------------------------------------------------------------------------
   // 1. Built-in reader, filters, inspector, source modal, feedback
   // -------------------------------------------------------------------------
-  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.goto(LEGACY, { waitUntil: "networkidle" });
   assert.equal(await page.locator(".claim").count(), 5, "demo should have 5 claims");
   assert.equal(await page.locator(".claim--supported").count(), 2);
   assert.equal(await page.locator(".claim--weak").count(), 3);
@@ -60,7 +61,7 @@ try {
   assert.match(await page.locator("#inspector .source-caveat").innerText(), /出处命中 ≠ 整句被证实/);
   const rewritten = await page.locator("#inspector .rewrite-text").innerText();
   await page.locator('#inspector [data-action="copy-rewrite"]').click();
-  assert.match(await page.locator("#toast").innerText(), /已复制这条改写/);
+  await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("已复制这条改写"));
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), rewritten);
   await page.screenshot({ path: path.join(OUT, "reader-c4.png"), fullPage: false });
   ok("点击主张可切换证据详情；原文命中与整句支持分开；复制改写可用");
@@ -218,7 +219,7 @@ try {
   const directContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const directPage = await directContext.newPage();
   await directPage.route("**/api/health", (route) => route.fulfill({ status: 404, body: "not found" }));
-  await directPage.goto(BASE, { waitUntil: "networkidle" });
+  await directPage.goto(LEGACY, { waitUntil: "networkidle" });
   await directPage.locator("#openAiButton").click();
   await directPage.locator("#aiModal").waitFor({ state: "visible" });
   await directPage.waitForFunction(() => document.querySelector("#transportBadge").textContent.includes("浏览器直连"));
@@ -252,9 +253,112 @@ try {
   await researchPage.close();
   ok("用户研究页移动端 390px：无横向溢出");
 
+  // -------------------------------------------------------------------------
+  // 6. New studio front door: visual anchor, drag-in text, DOCX upload, real API-shaped audit
+  // -------------------------------------------------------------------------
+  const studioContext = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    permissions: ["clipboard-read", "clipboard-write"]
+  });
+  const studio = await studioContext.newPage();
+  studio.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
+  studio.on("pageerror", (error) => consoleErrors.push(`studio pageerror: ${error.message}`));
+  await studio.goto(BASE, { waitUntil: "networkidle" });
+  assert.match(await studio.title(), /拿不准的句子/);
+  assert.equal(await studio.locator(".evidence-anchor").count(), 1);
+  assert.equal(await studio.locator(".wordmark-track").count(), 1);
+  assert.equal(await studio.locator("#composerForm").isVisible(), true);
+  assert.equal(await studio.locator("#roleSummary").getAttribute("aria-selected"), "true");
+  ok("新首页：Moonshot 式黑场、巨型 wordmark + 发光透镜锚点、单一居中对话框");
+
+  await studio.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", "本研究纳入120名成人。睡眠改善了2分。");
+    document.querySelector("#composerForm").dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  assert.equal(await studio.locator("#composerForm").evaluate((el) => el.classList.contains("is-dragging")), true);
+  await studio.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", "本研究纳入120名成人。睡眠改善了2分。");
+    document.querySelector("#composerForm").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  await studio.waitForFunction(() => document.querySelector("#captureTitle").textContent.includes("抓到待核查"));
+  assert.match(await studio.locator("#captureBoard").innerText(), /待核查摘要\s*2 句/);
+  assert.match(await studio.locator("#roleHint").innerText(), /原文证据/);
+  ok("拖入文本：自动识别为待核查摘要，本地抓取 2 个句段并提示还缺原文证据");
+
+  const sourceText = "Abstract\nThis randomized trial included 120 adults.\nMethods\nWe did a trial.\nResults\nSleep improved by 2 points.\nReferences\n1. Alpha, A. A paper. Demo J. 2020.\n2. Beta, B. Another. Demo J. 2021.";
+  await studio.evaluate((text) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", text);
+    document.querySelector("#composerForm").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }, sourceText);
+  await studio.waitForFunction(() => document.querySelector("#captureTitle").textContent.includes("两份材料"));
+  assert.match(await studio.locator("#captureBoard").innerText(), /原文证据\s*193 字.*2 条编号文献/);
+  assert.equal(await studio.locator("#roleSource").getAttribute("aria-selected"), "true");
+  await studio.locator("#roleSummary").click();
+  assert.match(await studio.locator("#composerText").inputValue(), /纳入120名成人/);
+  await studio.screenshot({ path: path.join(OUT, "studio-dropped.png"), fullPage: false });
+  ok("拖入长文：识别为原文证据；摘要/原文档位互不覆盖，两份材料齐后可核对");
+
+  await studio.locator("#exampleBtn").click();
+  await studio.waitForFunction(() => !document.querySelector("#report").hidden && document.querySelectorAll("#reportList .r-claim").length === 5);
+  assert.match(await studio.locator("#reportTitle").innerText(), /先核对这 3 句/);
+  assert.equal(await studio.locator("#reportList .r-claim.tone-ok").count(), 2);
+  assert.equal(await studio.locator("#reportList .r-claim.tone-warn").count(), 3);
+  assert.match(await studio.locator("#reportMeta").innerText(), /虚构演示/);
+  await studio.locator('#reportList [data-copy-rewrite="c3"]').click();
+  await studio.waitForFunction(() => document.querySelector("#toast").textContent.includes("已复制这条改写"));
+  assert.ok((await studio.locator("#reportList").innerText()).includes("原文确有这句"));
+  await studio.screenshot({ path: path.join(OUT, "studio-report.png"), fullPage: false });
+  ok("虚构示例：5 张深色证据卡（2 绿 / 3 琥珀），默认展开展示第一处需核对项，复制改写可用");
+
+  await studio.locator("#fileInput").setInputFiles(path.resolve("tests/fixtures/synthetic-sleep.docx"));
+  await studio.waitForFunction(() => document.querySelector("#captureBoard").innerText.includes("条参考文献") && document.querySelector("#roleSource").getAttribute("aria-selected") === "true");
+  await studio.waitForTimeout(150);
+  assert.match(await studio.locator("#captureState").innerText(), /DOCX · synthetic-sleep\.docx/);
+  assert.match(await studio.locator("#captureBoard").innerText(), /原文证据\s*384 字\s*· 2 条参考文献 · 2 个引文标记/);
+  ok("本地 /api/extract：拖入合成 DOCX，JSZip 直读 OOXML 上标引文 → 2 条参考文献 / 2 个引文标记");
+
+  // Load the five-sentence fictional demo; touching the textarea clears the built-in result,
+  // then the same draft goes through the real API-shaped path.
+  await studio.locator("#exampleBtn").click();
+  await studio.waitForFunction(() => !document.querySelector("#report").hidden && document.querySelector("#reportMeta").textContent.includes("虚构演示"));
+  await studio.locator("#roleSummary").click();
+  const demoSummaryValue = await studio.locator("#composerText").inputValue();
+  await studio.locator("#composerText").fill(`${demoSummaryValue} `);
+  await studio.locator("#composerText").fill(demoSummaryValue);
+  assert.equal(await studio.locator("#report").isHidden(), true);
+  await studio.locator("#settingsBtn").click();
+  assert.equal(await studio.locator("#settingsModal").isVisible(), true);
+  await studio.locator("#settingsBase").fill(MOCK_BASE);
+  await studio.locator("#settingsModel").fill("mock-good");
+  await studio.locator("#settingsKey").fill("test-key");
+  await studio.locator("#settingsForm button[type=submit]").click();
+  assert.equal(await studio.locator("#settingsModal").isHidden(), true);
+  assert.equal(await studio.locator("#modelStatus").innerText(), "mock-good");
+  await studio.locator("#sendBtn").click();
+  await studio.waitForFunction(() => !document.querySelector("#report").hidden && document.querySelector("#reportMeta").textContent.includes("mock-good"), null, { timeout: 20000 });
+  assert.equal(await studio.locator("#reportList .r-claim").count(), 5);
+  assert.equal(await studio.locator("#reportList .r-claim.tone-ok").count(), 2);
+  assert.equal(await studio.locator("#reportList .r-claim.tone-warn").count(), 3);
+  assert.match(await studio.locator("#reportMeta").innerText(), /5 个可核查句段/);
+  assert.match(await studio.locator("#reportMeta").innerText(), /真实模型初筛/);
+  ok("对话框 → 本地 proxy → OpenAI-compatible mock：真实 API 形状的结构化逐句核查可渲染");
+  await studioContext.close();
+
+  const studioMobileContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const studioMobile = await studioMobileContext.newPage();
+  await studioMobile.goto(BASE, { waitUntil: "networkidle" });
+  assert.equal(await studioMobile.locator(".evidence-anchor").isVisible(), true);
+  assert.ok((await studioMobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 1);
+  await studioMobile.screenshot({ path: path.join(OUT, "studio-mobile.png"), fullPage: false });
+  await studioMobileContext.close();
+  ok("新首页移动端 390px：视觉锚点与对话框可见，无横向溢出");
+
   const mobile = await context.newPage();
   await mobile.setViewportSize({ width: 390, height: 844 });
-  await mobile.goto(BASE, { waitUntil: "networkidle" });
+  await mobile.goto(LEGACY, { waitUntil: "networkidle" });
   await mobile.screenshot({ path: path.join(OUT, "mobile-reader.png"), fullPage: true });
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `mobile layout should not overflow horizontally, got ${overflow}px`);

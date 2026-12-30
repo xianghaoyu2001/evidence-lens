@@ -14,11 +14,13 @@ import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 4173);
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 45 * 1024 * 1024;
 const PROXY_TIMEOUT_MS = 195000;
 
 const MIME = {
@@ -81,6 +83,72 @@ async function readJsonBody(req) {
     const error = new Error("invalid JSON body");
     error.code = "BAD_JSON";
     throw error;
+  }
+}
+
+async function readRawBody(req, limit) {
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > limit) {
+      const error = new Error("upload too large");
+      error.code = "BODY_TOO_LARGE";
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Directly parse a browser-uploaded file. Bytes never touch disk here; no
+ * LibreOffice, Pandoc, OCR, or cloud converter is involved. .docx is read as
+ * OOXML; .pdf is read from its text layer by pdfjs-dist (inside ./plugin).
+ */
+async function extractDocument(req, res, url) {
+  if (!isAllowedOrigin(req.headers.origin)) {
+    sendJson(res, 403, { error: { message: "Origin not allowed for local document parsing." } });
+    return;
+  }
+  const requestedName = url.searchParams.get("name") || "upload";
+  const name = path.basename(requestedName).slice(0, 180) || "upload";
+  const ext = path.extname(name).toLowerCase();
+  if (![".docx", ".pdf"].includes(ext)) {
+    sendJson(res, 415, { error: { message: "Only .docx and .pdf are parsed by this endpoint." } });
+    return;
+  }
+  let buffer;
+  try {
+    buffer = await readRawBody(req, MAX_UPLOAD_BYTES);
+  } catch (error) {
+    if (error.code === "BODY_TOO_LARGE") {
+      sendJson(res, 413, { error: { message: "File is larger than 45 MB." } });
+      return;
+    }
+    throw error;
+  }
+  if (!buffer.length) {
+    sendJson(res, 400, { error: { message: "The uploaded file is empty." } });
+    return;
+  }
+  try {
+    const { parseDocx } = await import("./plugin/lib/docx.mjs");
+    const { parsePdf } = await import("./plugin/lib/pdf.mjs");
+    const doc = ext === ".docx" ? await parseDocx(buffer, name) : await parsePdf(buffer, name);
+    sendJson(res, 200, {
+      ok: true,
+      parser: ext === ".docx" ? "JSZip → OOXML word/document.xml / superscript runs → [n]" : "pdfjs-dist → text layer / coordinate lines / superscript numeric markers",
+      file: {
+        name,
+        format: ext.slice(1),
+        bytes: buffer.length,
+        sha256: createHash("sha256").update(buffer).digest("hex")
+      },
+      document: doc
+    });
+  } catch (error) {
+    sendJson(res, 422, { error: { message: error?.message || "The document could not be parsed." } });
   }
 }
 
@@ -228,6 +296,14 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       await proxyChat(req, res);
+      return;
+    }
+    if (url.pathname === "/api/extract") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { error: { message: "Use POST with the raw file bytes for /api/extract." } });
+        return;
+      }
+      await extractDocument(req, res, url);
       return;
     }
     await serveStatic(req, res, url.pathname);

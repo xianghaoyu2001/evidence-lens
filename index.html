@@ -3,513 +3,245 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="证据镜：逐句核查 AI 论文摘要中的证据缺口。可接入任意 OpenAI Chat Completions 兼容模型，在浏览器内运行。">
-  <meta name="theme-color" content="#102f32">
-  <title>证据镜 Evidence Lens｜有引用，不等于有证据</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23102f32'/%3E%3Ccircle cx='24' cy='24' r='12' fill='none' stroke='%23f6f0e1' stroke-width='2.6'/%3E%3Ccircle cx='24' cy='24' r='4' fill='%23e7734f'/%3E%3Cpath d='M24 5v7M24 36v7M5 24h7M36 24h7' stroke='%23f6f0e1' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <meta name="description" content="证据镜 Evidence Lens：把 AI 摘要拖进来，对照原文逐句看证据。">
+  <meta name="theme-color" content="#000000">
+  <title>证据镜 Evidence Lens｜拿不准的句子，拖进来问原文</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23050505'/%3E%3Ccircle cx='15' cy='15' r='8' fill='none' stroke='%23e8fff7' stroke-width='1.8'/%3E%3Ccircle cx='15' cy='15' r='3' fill='%2394ffe4'/%3E%3Cpath d='M21.5 21.5 27 27' stroke='%23e8fff7' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="studio.css">
 </head>
-<body>
-  <a class="skip-link" href="#main">跳到主要内容</a>
+<body class="studio">
+  <a class="skip-link" href="#composerForm">跳到核查输入框</a>
 
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="#reader" aria-label="证据镜 Evidence Lens 首页">
-        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
-          <rect width="48" height="48" rx="14" fill="#f5efdf"/>
-          <circle cx="24" cy="24" r="12" fill="none" stroke="#102f32" stroke-width="2.6"/>
-          <circle cx="24" cy="24" r="4" fill="#d86542"/>
-          <path d="M24 5v7M24 36v7M5 24h7M36 24h7" stroke="#102f32" stroke-width="2.2" stroke-linecap="round"/>
-        </svg>
-        <span class="brand-copy">
-          <strong>证据镜</strong>
-          <small>EVIDENCE LENS</small>
-        </span>
-      </a>
+  <header class="s-header">
+    <a class="s-brand" href="./" aria-label="证据镜 Evidence Lens 首页">
+      <svg class="s-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="15" cy="15" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="15" cy="15" r="3.2" fill="#9dffe7"/>
+        <path d="M21.7 21.7 27.2 27.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="s-brand-copy"><strong>证据镜</strong><small>EVIDENCE LENS</small></span>
+    </a>
 
-      <nav class="mode-nav" aria-label="原型视图">
-        <button class="mode-btn is-active" type="button" data-view="reader" aria-pressed="true">
-          读一份摘要
-        </button>
-        <button class="mode-btn" type="button" data-view="eval" aria-pressed="false">
-          如何证明有效 <span class="nav-index">02</span>
-        </button>
-        <a class="mode-btn mode-link" href="research.html">
-          用户研究 <span class="nav-index">03</span>
-        </a>
-      </nav>
+    <nav class="s-nav" aria-label="站点导航">
+      <a href="#how">怎么工作</a>
+      <a href="research.html">用户研究</a>
+      <a href="#report" id="navReport" hidden>本次核查</a>
+      <a href="classic.html">完整工作台 <span aria-hidden="true">↗</span></a>
+    </nav>
 
-      <div class="header-tools">
-        <span class="prototype-tag">独立概念原型 · 非官方产品</span>
-        <button class="api-pill" id="openAiButton" type="button" aria-haspopup="dialog">
-          <span class="api-led" id="apiLed" aria-hidden="true"></span>
-          <span id="apiPillText">接入模型 API</span>
-        </button>
-      </div>
+    <div class="s-head-actions">
+      <button class="s-head-button" id="headSettingsBtn" type="button">
+        <span class="s-led" id="modelLed" aria-hidden="true"></span>
+        <span id="modelStatus">未配置模型</span>
+      </button>
     </div>
   </header>
 
-  <main id="main">
-    <section class="view" id="view-reader" aria-labelledby="heroTitle">
-      <div class="hero">
-        <div class="hero-inner">
-          <div class="hero-copy">
-            <p class="eyebrow"><span></span> AI 摘要的最后一公里</p>
-            <h1 id="heroTitle">有引用，<span class="hero-accent">不等于</span><br>有证据。</h1>
-            <p class="hero-lead">
-              证据镜逐句核对 AI 摘要与原文：哪些结论被直接支持，哪些其实“原文没报告”“范围被放大”或“机制未检验”。它不显示虚泛的模型自信度，只把<strong>缺了什么</strong>摆到做判断的那一行。
-            </p>
-            <div class="hero-actions">
-              <button class="btn btn-coral" id="heroOpenAi" type="button">
-                接入 API，核查自己的摘要 <span aria-hidden="true">↗</span>
-              </button>
-              <button class="btn btn-ghost-light" id="heroSeeEvaluate" type="button">
-                怎样判断提醒有效 <span aria-hidden="true">↓</span>
-              </button>
-            </div>
+  <main>
+    <section class="s-hero" id="top" aria-labelledby="heroTitle">
+      <div class="hero-stage" aria-hidden="true">
+        <div class="wordmark-rail">
+          <div class="wordmark-track">
+            <span>EVIDENCE LENS</span><span>EVIDENCE LENS</span><span>EVIDENCE LENS</span><span>EVIDENCE LENS</span>
           </div>
-          <aside class="stance" aria-label="设计立场">
-            <p class="stance-title">三条设计约束 <span>DESIGN STANCE</span></p>
-            <ol>
-              <li>
-                <span class="stance-no">01</span>
-                <div><strong>逐句，不打断</strong><p>在可能改变采信决定的位置出现，不弹窗说教。</p></div>
-              </li>
-              <li>
-                <span class="stance-no">02</span>
-                <div><strong>说清证据缺了什么</strong><p>不用未经校准的“AI 置信度”替代可核查的理由。</p></div>
-              </li>
-              <li>
-                <span class="stance-no">03</span>
-                <div><strong>把判断还给研究者</strong><p>提醒不是裁决；没被标记，也不等于已经核实。</p></div>
-              </li>
-            </ol>
-          </aside>
+        </div>
+
+        <div class="evidence-anchor">
+          <span class="anchor-aura"></span>
+          <span class="anchor-ticks"></span>
+          <span class="anchor-orbit anchor-orbit--outer"></span>
+          <span class="anchor-orbit anchor-orbit--inner"></span>
+          <span class="anchor-ring"></span>
+          <span class="anchor-dark"></span>
+          <span class="anchor-mark"></span>
+          <span class="anchor-glint"></span>
         </div>
       </div>
 
-      <div class="workbench">
-        <div class="workbench-bar">
-          <div class="mode-state">
-            <span class="mode-dot" id="modeDot" aria-hidden="true"></span>
-            <strong id="modeLabel">当前：内置演示数据</strong>
-            <span class="bar-sep" aria-hidden="true"></span>
-            <span id="modeDetail">虚构研究 · 可直接体验交互</span>
-          </div>
-          <div class="bar-actions">
-            <button class="link-btn" id="restoreDemoButton" type="button" hidden>恢复内置示例</button>
-            <button class="link-btn" id="exportButton" type="button">导出 JSON <span aria-hidden="true">↓</span></button>
-            <button class="link-btn link-btn-accent" id="openAiFromBar" type="button">AI 实时核查 <span aria-hidden="true">→</span></button>
-          </div>
-        </div>
+      <div class="hero-copy">
+        <p class="s-eyebrow">A READER FOR AI SUMMARIES</p>
+        <h1 id="heroTitle">拿不准的句子，<span>拖进来问原文。</span></h1>
+        <p class="hero-sub">证据镜逐句对照 AI 摘要与论文原文：哪句有直接证据，哪句原文没报告、范围被放大，或与原文相反。</p>
+      </div>
 
-        <div class="workspace">
-          <article class="summary-card" aria-labelledby="paperTitle">
-            <header class="summary-head">
-              <div class="summary-kind">
-                <span class="kind-pill">AI 摘要</span>
-                <span class="kind-sub">仅代表摘要本身，不是原文</span>
-              </div>
-              <button class="focus-toggle" id="focusToggle" type="button" aria-pressed="false">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                <span>只看需核对</span>
-                <span class="focus-count" id="focusCount">3</span>
+      <div class="composer-wrap">
+        <form id="composerForm" class="composer" novalidate autocomplete="off">
+          <div class="drop-veil" aria-hidden="true">
+            <span class="drop-veil-ring"></span>
+            <strong>松手，交给证据镜读一遍</strong>
+            <small>文本会留在你的浏览器里；只有点击开始后才会发给模型</small>
+          </div>
+
+          <div class="role-tabs" role="tablist" aria-label="选择要放入的材料">
+            <button class="role-tab is-active" id="roleSummary" type="button" role="tab" aria-selected="true" data-role="summary">
+              待核查的 AI 摘要 <i class="role-dot" id="summaryDot" aria-hidden="true"></i>
+            </button>
+            <button class="role-tab" id="roleSource" type="button" role="tab" aria-selected="false" data-role="source">
+              原文证据 <i class="role-dot" id="sourceDot" aria-hidden="true"></i>
+            </button>
+            <span class="role-hint" id="roleHint">拖入或输入；一次只处理一个文件</span>
+          </div>
+
+          <textarea id="composerText" rows="3" spellcheck="false" aria-label="材料文本"
+            placeholder="把 AI 摘要拖到这里，也可以直接输入或粘贴……"></textarea>
+
+          <div class="composer-foot">
+            <div class="composer-tools" aria-label="输入工具">
+              <button class="s-tool" id="filePickBtn" type="button" title="在本地解析 PDF / DOCX / TXT（GitHub Pages 静态页不支持文件解析）">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 12V3m0 0L5.6 6.4M9 3l3.4 3.4M3.2 11.5v2.2a1.1 1.1 0 0 0 1.1 1.1h9.4a1.1 1.1 0 0 0 1.1-1.1v-2.2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                PDF / Word <span class="s-tool-note">本地解析</span>
               </button>
-            </header>
-
-            <div class="paper-meta">
-              <p class="paper-kicker" id="paperKicker">模拟稿件 A · 临床研究 · 演示用虚构样本</p>
-              <h2 id="paperTitle">步行干预与社区老年人睡眠：<br>一项 12 周随机对照试验</h2>
-              <p class="paper-byline" id="paperByline">林予安、周知行等（虚构作者） · DEMO-017 · 2026</p>
+              <button class="s-tool" id="exampleBtn" type="button">看虚构示例</button>
+              <button class="s-tool" id="settingsBtn" type="button">模型设置</button>
             </div>
-
-            <div class="summary-rule" aria-hidden="true"></div>
-
-            <div class="summary-toolbar">
-              <div class="claim-count" id="claimCountLabel">5 条可核查主张</div>
-              <div class="legend" aria-label="状态图例">
-                <span><i class="legend-mark legend-ok">✓</i> 有直接证据</span>
-                <span><i class="legend-mark legend-warn">!</i> 需核对原文</span>
-              </div>
+            <div class="send-area">
+              <span class="send-hint" id="sendHint">⌘ / Ctrl + Enter</span>
+              <button class="s-send" id="sendBtn" type="submit" aria-label="开始核查">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5V4.5m0 0L5.5 9M10 4.5 14.5 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
             </div>
+          </div>
+          <input id="fileInput" type="file" accept=".txt,.md,.docx,.pdf" multiple hidden>
+        </form>
 
-            <div class="triage-panel" id="triage" aria-label="读前先看：需核对原文的主张"></div>
-
-            <div class="scope-assurance" role="note" aria-label="本次核查范围与阅读提醒">
-              <span class="scope-chip">核查范围</span>
-              <span id="scopeText">当前只核对内置演示原文（虚构）。</span>
-              <span class="scope-strong">未标记 ≠ 已核实</span>
-              <span class="scope-tail">这些标签只说明摘要与给定原文的关系，不评价论文质量。</span>
-            </div>
-
-            <div class="focus-note" id="focusNote" hidden>
-              <span>正在聚焦需核对原文的主张</span>
-              <button class="text-btn" id="showAllInline" type="button">查看完整摘要</button>
-            </div>
-
-            <div class="claims" id="claims" aria-label="AI 摘要逐句核查"></div>
-
-            <div class="overall-note" id="overallNote" hidden></div>
-
-            <footer class="summary-foot">
-              <div class="coverage-inline">
-                <strong>阅读提醒</strong>
-                <span>“需核对原文”表示当前给定原文不足以支持，不等于结论一定是错的；“未标记”也不等于已经核实。</span>
-              </div>
-              <div class="article-legend">点击任意句子查看证据 →</div>
-            </footer>
-          </article>
-
-          <aside class="inspector" id="inspector" aria-label="证据检查详情" aria-live="polite"></aside>
+        <div class="suggestions">
+          <button class="s-ghost-pill" id="sampleBtn" type="button">看一个虚构示例 <span aria-hidden="true">↗</span></button>
+          <button class="s-ghost-pill" id="focusComposerBtn" type="button">拖入我的摘要</button>
+          <a class="s-research-link" href="research.html">这项设计背后的用户研究 <span aria-hidden="true">→</span></a>
         </div>
 
-        <p class="workbench-disclaimer">
-          这是独立完成的概念原型，不代表深势科技或玻尔的产品。内置论文、作者、数值与原文摘录均为虚构；真实核查结果由你配置的模型生成，仍需研究者人工判断。
-        </p>
+        <div class="s-error" id="composerError" role="alert" hidden></div>
+
+        <section class="capture-board" id="captureBoard" aria-live="polite" hidden>
+          <div class="capture-head">
+            <span class="capture-index">抓取</span>
+            <strong id="captureTitle">已收到文本</strong>
+            <span class="capture-state" id="captureState"></span>
+          </div>
+          <div class="capture-metrics" id="captureMetrics"></div>
+          <p class="capture-note" id="captureNote"></p>
+        </section>
       </div>
     </section>
 
-    <section class="view eval-view" id="view-eval" aria-labelledby="evalTitle" hidden>
-      <div class="eval-hero">
-        <div class="eval-hero-copy">
-          <p class="eyebrow dark"><span></span> 如何判断提醒是否有效 <em>EVALUATION BLUEPRINT</em></p>
-          <h1 id="evalTitle">别只问“有用吗”。<br><span>要测它有没有让人判断得更好。</span></h1>
-          <p class="eval-lead">好的提醒不是让人更怀疑一切，而是让怀疑更具体：强证据照样敢用，弱证据知道该查什么。下面是一套从<strong>提示校准</strong>到<strong>读者实验</strong>再到<strong>上线审计</strong>的验证路线。</p>
+    <section class="report" id="report" aria-labelledby="reportTitle" hidden>
+      <div class="report-wrap">
+        <div class="report-head">
+          <div>
+            <p class="s-eyebrow">EVIDENCE REPORT</p>
+            <h2 id="reportTitle">逐句核查</h2>
+            <p class="report-meta" id="reportMeta"></p>
+          </div>
+          <div class="report-overall">
+            <span>初筛小结</span>
+            <p id="reportOverall"></p>
+          </div>
         </div>
-        <div class="eval-equation" aria-label="有效性定义">
-          <p class="eq-label">有效的操作性定义</p>
-          <div class="eq-row"><span class="eq-plus">弱证据检出率</span><b>↑</b></div>
-          <div class="eq-row"><span class="eq-plus">强证据误报率</span><b>不升</b></div>
-          <div class="eq-row"><span class="eq-plus">判断得更准</span><b>＋</b></div>
-          <div class="eq-row"><span class="eq-plus">时间与负担</span><b>可接受</b></div>
-          <p class="eq-foot">“让所有人都更不信任”不算成功。</p>
+        <div class="report-legend">
+          <span><i class="legend-pip ok"></i>有直接证据</span>
+          <span><i class="legend-pip warn"></i>需核对原文</span>
+          <span><i class="legend-pip bad"></i>与原文相反</span>
+          <span><i class="legend-pip neutral"></i>暂时无法判断</span>
+          <em>未标注的句子 ≠ 已核实 · 只评摘要与给定原文的关系，不评论文质量</em>
+        </div>
+        <div class="report-list" id="reportList"></div>
+        <div class="report-foot">
+          <p>提醒是初筛，不是终审。点开每一条查看原子要素、原文线和保守改写；原文是否足够支持，仍由你判断。</p>
+          <button type="button" class="s-ghost-pill" id="backToComposerBtn">换一段文本再查 <span aria-hidden="true">↑</span></button>
         </div>
       </div>
+    </section>
 
-      <div class="eval-body">
-        <nav class="eval-roadmap" aria-label="三层验证路线">
-          <a href="#stage-offline"><span>01</span><div><strong>提示准不准</strong><small>离线 · 专家金标</small></div></a>
-          <a href="#stage-reader"><span>02</span><div><strong>读者用得对不对</strong><small>随机对照 · 行为与判断</small></div></a>
-          <a href="#stage-online"><span>03</span><div><strong>上线后有没有副作用</strong><small>盲审 + 行为日志</small></div></a>
-        </nav>
-
-        <article class="eval-stage" id="stage-offline">
-          <header class="stage-head">
-            <div class="stage-index"><span>01</span><small>OFFLINE</small></div>
-            <div>
-              <p class="stage-kicker">先校验“提示”这个测量工具</p>
-              <h2>它说“证据不足”，说得准吗？</h2>
-              <p class="stage-lead">在拿它做界面之前，先看它能否区分：直接支持、范围外推、原文未报告、与原文矛盾、以及现有材料无法判断。这里的“提示”既指给模型的核查 Prompt，也指最终给读者的提醒。</p>
-            </div>
-          </header>
-
-          <div class="stage-content">
-            <div class="audit-flow" aria-label="核查流水线">
-              <div class="flow-node"><span>1</span><strong>主张拆解</strong><small>人群 / 时间 / 结局 / 强度</small></div>
-              <i aria-hidden="true">→</i>
-              <div class="flow-node"><span>2</span><strong>证据定位</strong><small>逐字引文 + 章节位置</small></div>
-              <i aria-hidden="true">→</i>
-              <div class="flow-node"><span>3</span><strong>充分性判定</strong><small>支持到哪一步</small></div>
-              <i aria-hidden="true">→</i>
-              <div class="flow-node"><span>4</span><strong>不确定就弃权</strong><small>“材料不足”不是“错误”</small></div>
-            </div>
-
-            <div class="stage-grid">
-              <section class="eval-card dataset-card">
-                <div class="card-top"><span class="card-tag">金标集怎么造</span><span class="proposal-tag">建议起步配置</span></div>
-                <h3>不要只收集模型答错的例子。</h3>
-                <ul class="check-list">
-                  <li><strong>规模：</strong>约 120 条主张，来自 24 篇开放全文论文；覆盖生物医学、材料、化学、计算。</li>
-                  <li><strong>标注：</strong>两名领域专家独立盲标，第三人仲裁；同时报告标注者间一致性 <span class="mono">Cohen’s κ</span>。</li>
-                  <li><strong>硬负例：</strong>人群不对、时间窗不对、把相关写成因果、把摘要证据当全文、把机制推测写成结论。</li>
-                  <li><strong>隔离：</strong>按论文 / DOI 划分开发集与测试集，避免同一篇文章的措辞泄漏。</li>
-                </ul>
-              </section>
-
-              <section class="eval-card metrics-card">
-                <div class="card-top"><span class="card-tag">要报告的指标</span><span class="proposal-tag">提议门槛 · 待预注册</span></div>
-                <div class="metric-tiles">
-                  <div class="metric-tile">
-                    <span class="metric-name">弱证据召回率</span>
-                    <strong>≥ 85<small>%</small></strong>
-                    <p>应提醒的弱证据中，真正被提醒的比例。漏掉一个，读者就少了一次停下来的机会。</p>
-                  </div>
-                  <div class="metric-tile">
-                    <span class="metric-name">强证据误报率</span>
-                    <strong>≤ 10<small>%</small></strong>
-                    <p>原文直接支持，却被标成“需核查”。误报太多，用户会学会无视所有提醒。</p>
-                  </div>
-                  <div class="metric-tile">
-                    <span class="metric-name">标注一致性</span>
-                    <strong>κ ≥ 0.70</strong>
-                    <p>先证明金标本身可靠，再拿它评模型；分歧大的样本单列讨论。</p>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <div class="callout warning-callout">
-              <span class="callout-mark">!</span>
-              <div><strong>不要只报一个总体 accuracy。</strong><p>如果测试集里 95% 都是强证据，一个永远说“没问题”的提示也能有 95% 准确率。至少要拆开报告：弱证据召回、强证据误报、按错误类型分组的结果、置信区间与弃权率。自动判定还要检查它给出的引文是否真的能在原文中逐字找到。</p></div>
-            </div>
-          </div>
-        </article>
-
-        <article class="eval-stage" id="stage-reader">
-          <header class="stage-head">
-            <div class="stage-index"><span>02</span><small>WITH READERS</small></div>
-            <div>
-              <p class="stage-kicker">把提醒放回真实阅读任务里</p>
-              <h2>同一个模型判据，读者用了会不会更会判断？</h2>
-              <p class="stage-lead">提示准确 ≠ 提醒有效。一个人可能看见了标签，却理解成“AI 觉得这篇论文质量差”；也可能只因为多了一个警示，就什么都不敢信。必须测人的判断。</p>
-            </div>
-          </header>
-
-          <div class="stage-content">
-            <div class="experiment-grid">
-              <section class="eval-card design-card">
-                <div class="card-top"><span class="card-tag">读者实验 · 建议设计</span><span class="proposal-tag">受试者间随机</span></div>
-                <div class="random-arms">
-                  <div class="arm">
-                    <span class="arm-label">对照 A</span>
-                    <strong>普通引文标识</strong>
-                    <p>AI 摘要 + <span class="cite-chip">[1]</span> 等引用标记，维持现状。</p>
-                  </div>
-                  <div class="versus">VS</div>
-                  <div class="arm arm-treatment">
-                    <span class="arm-label">实验 B</span>
-                    <strong>证据镜提醒</strong>
-                    <p>同一摘要 + 句级状态、缺口原因、原文引文与安全改写。</p>
-                  </div>
-                </div>
-                <h3>让被试完成判断，不是问喜好。</h3>
-                <ol class="numbered-list">
-                  <li>每人读 8–10 篇难度匹配的模拟摘要；每句回答：<em>“这句可以直接写进综述吗？”</em>　是 / 需核查 / 不确定。</li>
-                  <li>再打一个 0–100 的把握分；之后可自由点开原文，记录是否点、看多久。</li>
-                  <li>随机分配阅读顺序与摘要集；正式实验前先做 6–8 人出声思维与 2 轮文案迭代。</li>
-                  <li>分析：混合效应模型，控制参与者和摘要随机效应；报告效应量、95% CI，不只看 p 值。</li>
-                </ol>
-              </section>
-
-              <section class="eval-card endpoints-card">
-                <div class="card-top"><span class="card-tag">共同主要终点</span><span class="proposal-tag">不是点击率</span></div>
-                <div class="endpoint">
-                  <span class="endpoint-type">主指标 01</span>
-                  <h3>弱证据检出率 <span class="arrow-up">↑</span></h3>
-                  <p>证据不足的主张中，被试判为“需核查”或“不确定”的比例。<small>等价地，看“弱证据被直接采信率”是否下降。</small></p>
-                </div>
-                <div class="endpoint">
-                  <span class="endpoint-type">主指标 02</span>
-                  <h3>强证据误报率 <span class="arrow-down">↓</span></h3>
-                  <p>原文直接支持的主张中，被试误判为“需核查”的比例。提醒不能靠制造普遍怀疑来“赢”。</p>
-                </div>
-                <div class="secondary-endpoints">
-                  <span>次要 / 机制指标</span>
-                  <p>校准差距（把握分与实际正确率，ECE / Brier）；有选择地核查（弱证据打开原文率 − 强证据打开原文率）；阅读时间增量；NASA-TLX 心理负担；SUS；自述信任。</p>
-                </div>
-              </section>
-            </div>
-
-            <div class="callout go-callout">
-              <span class="callout-mark">✓</span>
-              <div><strong>预先写清“算有效”的规则。</strong><p>示例：与对照相比，弱证据检出率提升至少 15 个百分点，且 95% CI 不跨 0；强证据误报率增幅不超过 5 个百分点；阅读时间增量在团队可接受范围内。若只是整体更不信任、或者点击更多但判断没变准，都不算成功。门槛是示例，应在预注册前结合成本与基线确定。</p></div>
-            </div>
-
-            <div class="qual-strip">
-              <span class="qual-label">前测访谈怎么问</span>
-              <p>不要问“这个提示有用吗”。问：<em>“看到这句，你会把它直接写进综述吗？为什么？”</em>　<em>“被标了需核查，你认为是原文没做、模型不确定，还是这句话错了？”</em>　<em>“你会先点哪里？期待看到什么？”</em></p>
-            </div>
-          </div>
-        </article>
-
-        <article class="eval-stage" id="stage-online">
-          <header class="stage-head">
-            <div class="stage-index"><span>03</span><small>IN PRODUCTION</small></div>
-            <div>
-              <p class="stage-kicker">上线以后，没有现成的金标</p>
-              <h2>别把点击和满意度，当成“判断力提升”。</h2>
-              <p class="stage-lead">上线后继续保留一个小的专家盲审样本，估计真实的证据状态；同时用行为日志看过程。二者必须分开：用户点了“有帮助”不代表他作出了更准确的判断。</p>
-            </div>
-          </header>
-
-          <div class="stage-content">
-            <div class="online-board">
-              <div class="board-head">
-                <span>上线监测 · 指标骨架</span>
-                <span class="not-data">设计稿 · 非实验结果</span>
-              </div>
-              <div class="metric-row metric-row-primary">
-                <div class="metric-index">北极星</div>
-                <div class="metric-main"><strong>弱证据被直接采信率</strong><span>↓ 越低越好</span></div>
-                <div class="metric-how">只在专家盲审子样本里计算：原文证据不足，且用户未展开核查就选择“直接采用”。</div>
-              </div>
-              <div class="metric-row">
-                <div class="metric-index">护栏</div>
-                <div class="metric-main"><strong>强证据误报率</strong><span>不应上升</span></div>
-                <div class="metric-how">盲审为“直接支持”，却被提示压弱或被用户放弃使用的比例。避免把谨慎变成过度怀疑。</div>
-              </div>
-              <div class="metric-row">
-                <div class="metric-index">过程</div>
-                <div class="metric-main"><strong>有选择的核查</strong><span>打开率差值</span></div>
-                <div class="metric-how">弱证据的原文展开率减去强证据的展开率。只有“总点击率”会奖励标题党式提醒。</div>
-              </div>
-              <div class="metric-row">
-                <div class="metric-index">负担</div>
-                <div class="metric-main"><strong>忽略率 · 停留 · 任务完成</strong><span>防提醒疲劳</span></div>
-                <div class="metric-how">连续忽略、“不再提示”、阅读时长与主观负荷。高漏报的安静不是信任，是没看见。</div>
-              </div>
-              <div class="metric-row">
-                <div class="metric-index">长期</div>
-                <div class="metric-main"><strong>校准与迁移</strong><span>跨任务、跨周</span></div>
-                <div class="metric-how">把握分与实际正确率的差距；遇到未见过的新摘要，是否更会区分“原文没做”和“结论错误”。</div>
-              </div>
-            </div>
-
-            <div class="failure-grid">
-              <div class="failure-item"><span>失败信号 01</span><h3>大家都变得更不信任</h3><p>如果强证据也一样被否定，你带来的可能只是“警告色”，不是更好的校准。</p></div>
-              <div class="failure-item"><span>失败信号 02</span><h3>“没被标记 = 已核实”</h3><p>选择性提醒会制造新的自动化偏差。界面上要始终写明“未标记 ≠ 已验证”，并监控用户是否把沉默当作背书。</p></div>
-              <div class="failure-item"><span>失败信号 03</span><h3>误报多，最后没人看</h3><p>弱证据召回重要，但精确率和负担决定这个功能能不能活过第三周。</p></div>
-            </div>
-
-            <div class="eval-conclusion">
-              <div>
-                <p class="eyebrow dark"><span></span> 最小可行研究顺序</p>
-                <h2>先证明判得准，<br>再证明帮到了人。</h2>
-              </div>
-              <ol class="conclusion-steps">
-                <li><span>0</span><p><strong>形成性访谈 6–8 人</strong><small>找出误读、期望与已有工作流，迭代文案</small></p></li>
-                <li><span>1</span><p><strong>专家金标 100–120 条</strong><small>校准 Prompt / 模型，按错误类型看漏检与误报</small></p></li>
-                <li><span>2</span><p><strong>随机对照 + 行为日志</strong><small>看弱证据检出、强证据误报、校准与时间成本</small></p></li>
-                <li><span>3</span><p><strong>小流量上线 + 盲审护栏</strong><small>不把点击当有效，持续看迁移与长期副作用</small></p></li>
-              </ol>
-            </div>
-
-            <p class="eval-source-note">设计依据（节选）：Li &amp; Aral, <em>Human Trust in AI Search: A Large-Scale Experiment</em> (arXiv:2504.06435, 2025) 发现引用即使错误也会提高信任，而泛化的不确定性高亮会降低整体信任；Bohrium 官方博客在 2026-06-17 公布的引文追踪更新强调“低置信时退回来源级，不乱高亮”。这正说明：提醒要具体、可核查、可区分。完整来源见仓库文档。</p>
-          </div>
-        </article>
+    <section class="how" id="how" aria-labelledby="howTitle">
+      <div class="how-wrap">
+        <p class="s-eyebrow">WHAT SITS BEHIND THE LENS</p>
+        <h2 id="howTitle">它不是在“联网查文献”。<br>它先把你给的材料读清楚。</h2>
+        <div class="how-grid">
+          <article>
+            <span class="how-no">01</span>
+            <h3>抓取</h3>
+            <p>拖入文本先在浏览器里数句段、章节名、<code>[n]</code> 引文和参考文献条目。Word / PDF 文件则交给本地服务直接解析。</p>
+            <small>文本：纯前端 · 文件：仅 localhost</small>
+          </article>
+          <article>
+            <span class="how-no">02</span>
+            <h3>识别文献</h3>
+            <p>当前只识别你粘贴的 References 表：编号 → 原文条目、第一作者、年份、DOI 字符串。引用标记与条目做一对一映射；<strong>没有接 Crossref / OpenAlex / PubMed 等外部数据库</strong>，也不做作者消歧。</p>
+            <small>这是文本结构解析，不是数据库身份核验</small>
+          </article>
+          <article>
+            <span class="how-no">03</span>
+            <h3>处理文件</h3>
+            <p>Word 用 <code>JSZip</code> 直读 OOXML，保留上标数字引文为 <code>[n]</code>；PDF 用 <code>pdfjs-dist</code> 文本层重建行与上标；扫描 PDF 没有文本层会明确报错。</p>
+            <small>不改原文件；PDF 的公式上标可能漏识并给出警告</small>
+          </article>
+          <article>
+            <span class="how-no">04</span>
+            <h3>模型与工具调用</h3>
+            <p>网页端是<strong>一次结构化 Chat Completions</strong>（JSON 输出），不是多轮 function-calling loop。<strong>DSH 插件</strong>另注册四个由 Agent 调用的 Host tools；工具执行和模型推理分属两层。</p>
+            <small>不要把“有 tools”说成“这个网页做了函数调用”</small>
+          </article>
+        </div>
+        <div class="how-links">
+          <a href="plugin/README.md">DSH 插件与四个 tools <span aria-hidden="true">↗</span></a>
+          <a href="docs/05_用户研究.md">假想用户研究底稿 <span aria-hidden="true">↗</span></a>
+          <a href="https://github.com/xianghaoyu2001/evidence-lens" target="_blank" rel="noreferrer">GitHub 源码 <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div>
-      <span class="footer-brand">证据镜 <small>EVIDENCE LENS</small></span>
-      <span>独立面试概念原型 · <span id="year">2026</span> · 不隶属于深势科技 / 玻尔</span>
-    </div>
-    <div><button class="footer-link" id="footerOpenAi" type="button">接入模型 API</button><span>·</span><span>输入仅在本页内存中处理，不上传到本站服务器</span></div>
+  <footer class="s-footer">
+    <span>证据镜 Evidence Lens · 独立概念原型 · 非官方产品</span>
+    <span>有引用，不等于有证据。</span>
   </footer>
 
-  <!-- 原文上下文 -->
-  <div class="modal-layer" id="sourceModal" hidden>
-    <div class="modal-scrim" data-close-modal="sourceModal"></div>
-    <section class="modal-panel source-panel" role="dialog" aria-modal="true" aria-labelledby="sourceModalTitle" tabindex="-1">
-      <header class="modal-head">
-        <div>
-          <p class="modal-kicker">SOURCE CONTEXT</p>
-          <h2 id="sourceModalTitle">原文上下文</h2>
+  <div class="s-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <div class="settings-layer" id="settingsModal" hidden>
+    <div class="settings-scrim" data-close-settings></div>
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <button class="settings-close" type="button" data-close-settings aria-label="关闭模型设置">×</button>
+      <p class="s-eyebrow">MODEL ROUTE</p>
+      <h2 id="settingsTitle">接入模型</h2>
+      <p class="settings-lead">网页是一张空的核查台：填你自己的 OpenAI 兼容接口，或在本机运行 <code>node server.mjs</code> 走 localhost 代理。Key 只会发送到你填写的 endpoint。</p>
+      <div class="provider-row" aria-label="服务商预设">
+        <button type="button" class="provider-chip" data-provider="deepseek">DeepSeek</button>
+        <button type="button" class="provider-chip" data-provider="openai">OpenAI</button>
+        <button type="button" class="provider-chip" data-provider="openrouter">OpenRouter</button>
+        <button type="button" class="provider-chip" data-provider="ollama">Ollama</button>
+      </div>
+      <form id="settingsForm" novalidate>
+        <label class="s-field">
+          <span>Base URL</span>
+          <input id="settingsBase" type="url" inputmode="url" placeholder="https://api.deepseek.com" spellcheck="false">
+        </label>
+        <div class="s-field-row">
+          <label class="s-field">
+            <span>模型 ID</span>
+            <input id="settingsModel" type="text" placeholder="deepseek-flash" spellcheck="false">
+          </label>
+          <label class="s-field">
+            <span>API Key</span>
+            <input id="settingsKey" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false">
+          </label>
         </div>
-        <button class="icon-btn" type="button" data-close-modal="sourceModal" aria-label="关闭原文窗口">×</button>
-      </header>
-      <div class="source-body" id="sourceModalBody"></div>
-      <footer class="modal-foot">
-        <span class="source-foot-note" id="sourceFootNote"></span>
-        <button class="btn btn-ink btn-small" type="button" data-close-modal="sourceModal">回到摘要</button>
-      </footer>
-    </section>
-  </div>
-
-  <!-- AI 核查台 -->
-  <div class="modal-layer" id="aiModal" hidden>
-    <div class="modal-scrim" data-close-modal="aiModal"></div>
-    <section class="modal-panel ai-panel" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle" tabindex="-1">
-      <header class="modal-head ai-modal-head">
-        <div>
-          <p class="modal-kicker">LIVE EVIDENCE AUDIT</p>
-          <h2 id="aiModalTitle">AI 核查台</h2>
-          <p class="modal-sub">填入你的模型 API，让真实的模型核查你粘贴的摘要。无需后端即可直连支持跨域的 OpenAI 兼容接口。</p>
+        <label class="s-check">
+          <input id="settingsRemember" type="checkbox">
+          <span>在本浏览器记住 Key（localStorage）；不勾选则只在当前标签页</span>
+        </label>
+        <p class="settings-error" id="settingsError" role="alert" hidden></p>
+        <div class="settings-actions">
+          <button class="s-text-btn" id="clearSettingsBtn" type="button">清空设置</button>
+          <span class="settings-spacer"></span>
+          <button class="s-ghost-pill" type="button" data-close-settings>先不设置</button>
+          <button class="s-solid-btn" type="submit">保存并返回</button>
         </div>
-        <button class="icon-btn" type="button" data-close-modal="aiModal" aria-label="关闭 AI 核查台">×</button>
-      </header>
-
-      <form id="aiForm" novalidate>
-        <div class="ai-scroll">
-          <section class="form-section">
-            <div class="form-section-head">
-              <div><span class="form-step">01</span><h3>连接模型</h3></div>
-              <span class="transport-badge" id="transportBadge"><i></i><span>正在检测连接方式…</span></span>
-            </div>
-            <div class="provider-presets" aria-label="常见服务商预设">
-              <button type="button" class="preset-btn" data-provider="deepseek">DeepSeek</button>
-              <button type="button" class="preset-btn" data-provider="openai">OpenAI</button>
-              <button type="button" class="preset-btn" data-provider="openrouter">OpenRouter</button>
-              <button type="button" class="preset-btn" data-provider="siliconflow">SiliconFlow</button>
-              <button type="button" class="preset-btn" data-provider="ollama">Ollama（本地）</button>
-            </div>
-            <div class="field-grid two">
-              <label class="field">
-                <span>API Base URL</span>
-                <input type="url" id="apiBase" name="apiBase" placeholder="https://api.deepseek.com" autocomplete="off" spellcheck="false" required>
-              </label>
-              <label class="field">
-                <span>模型 ID</span>
-                <input type="text" id="apiModel" name="apiModel" placeholder="deepseek-chat" autocomplete="off" spellcheck="false" required>
-              </label>
-            </div>
-            <label class="field">
-              <span>API Key <small>仅用于你发起的模型请求；本地模型可留空</small></span>
-              <div class="secret-wrap">
-                <input type="password" id="apiKey" name="apiKey" placeholder="sk-…" autocomplete="off" spellcheck="false">
-                <button type="button" class="secret-toggle" id="toggleKeyVisibility" aria-label="显示 API Key">显示</button>
-              </div>
-            </label>
-            <div class="config-row">
-              <label class="check-field"><input type="checkbox" id="rememberKey"> <span>在本浏览器记住密钥（localStorage）</span></label>
-              <button type="button" class="text-btn muted-btn" id="clearConfigButton">清除已保存配置</button>
-            </div>
-            <p class="security-note"><strong>密钥说明：</strong>页面不包含任何密钥；未勾选“记住”时密钥只存于本次标签页的内存。请求从浏览器直接发往你填写的服务商，或经你本机运行的代理转发。请勿在共享电脑上保存密钥，也不要粘贴不允许发送给该模型服务商的保密材料。</p>
-          </section>
-
-          <section class="form-section">
-            <div class="form-section-head">
-              <div><span class="form-step">02</span><h3>放入原文材料</h3></div>
-              <button type="button" class="text-btn" id="loadDemoTextButton">载入演示文本</button>
-            </div>
-            <label class="field">
-              <span>原文 / 可核查的来源段落 <small id="sourceCount">0 字 · 上限 80,000 字</small></span>
-              <textarea id="sourceText" name="sourceText" rows="7" placeholder="粘贴论文摘要、结果、局限等段落。模型只能依据这里提供的材料判断；没有提供的全文不能假定存在。" spellcheck="false"></textarea>
-            </label>
-          </section>
-
-          <section class="form-section">
-            <div class="form-section-head">
-              <div><span class="form-step">03</span><h3>放入待核查的 AI 摘要</h3></div>
-              <span class="small-hint" id="summaryCount">0 句</span>
-            </div>
-            <label class="field">
-              <span>AI 生成的摘要 <small>会按句切分，一句对应一个核查单元 · 上限 12,000 字</small></span>
-              <textarea id="summaryText" name="summaryText" rows="5" placeholder="粘贴 AI 摘要。系统会逐句判断证据是否充分。" spellcheck="false"></textarea>
-            </label>
-            <p class="mini-note">为了让原型聚焦“证据是否足够”，请先不粘贴参考文献表；引文标记 [1] 会被保留但不会被当作支持证据。</p>
-          </section>
-
-          <div class="run-error" id="runError" role="alert" hidden></div>
-          <div class="run-progress" id="runProgress" role="status" aria-live="polite" hidden>
-            <span class="spinner" aria-hidden="true"></span>
-            <div><strong id="runProgressTitle">正在请求模型…</strong><span id="runProgressDetail">通常需要 10–60 秒。请保持此窗口打开。</span></div>
-          </div>
-        </div>
-        <footer class="ai-foot">
-          <div class="ai-foot-meta"><span id="aiCostHint">仅在你点击后才会发起请求；费用由你的模型服务商收取。</span></div>
-          <div class="ai-foot-actions">
-            <button type="button" class="btn btn-plain" data-close-modal="aiModal">先看内置示例</button>
-            <button type="submit" class="btn btn-coral" id="runAuditButton">开始真实核查 <span aria-hidden="true">→</span></button>
-          </div>
-        </footer>
       </form>
+      <p class="settings-note">推荐 <code>deepseek-flash</code>：这是 reasoning 模型，输出预算已设为 16384，避免 JSON 因思考 token 被截断。不同服务商可用模型以控制台为准。</p>
     </section>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="app.js"></script>
+  <script type="module" src="studio.js"></script>
 </body>
 </html>
