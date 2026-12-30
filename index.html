@@ -98,6 +98,18 @@
         <h2 id="reportTitle"></h2>
         <p class="report-meta" id="reportMeta"></p>
         <div class="report-list" id="reportList"></div>
+        <section class="agent-zone" id="agentZone" aria-label="Agent 多轮对话" hidden>
+          <details class="agent-trace" id="agentTrace">
+            <summary id="agentTraceSummary"></summary>
+            <ol id="agentTraceList"></ol>
+          </details>
+          <div class="agent-thread" id="agentThread" aria-live="polite"></div>
+          <form class="agent-follow" id="agentFollowForm">
+            <input id="agentFollowInput" type="text" autocomplete="off" placeholder="继续问 Agent…" aria-label="继续问 Agent">
+            <button type="submit" id="agentFollowBtn" aria-label="发送追问">↑</button>
+          </form>
+          <p class="s-error agent-follow-error" id="agentFollowError" role="alert" hidden></p>
+        </section>
         <button type="button" class="report-back" id="backToComposerBtn" aria-label="换一段文本">↑</button>
       </div>
     </section>

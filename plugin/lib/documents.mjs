@@ -4,6 +4,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { parseDocx } from "./docx.mjs";
 import { parsePdf } from "./pdf.mjs";
+import { parsePlainText } from "./plaintext.mjs";
 
 const cache = new Map();
 const MAX_CACHE = 12;
@@ -39,8 +40,8 @@ export async function ingestDocument(filePath, cwd = process.cwd()) {
   if (!info.isFile()) throw new Error(`路径不是文件：${requested}`);
   const resolved = await realpath(requested).catch(() => requested);
   const ext = path.extname(resolved).toLowerCase();
-  if (![".docx", ".pdf"].includes(ext)) {
-    throw new Error(`暂不支持 ${ext || "该类型"}。本工具直接读取 .docx 与含文本层的 .pdf；不要求用户先转换成 txt。`);
+  if (![".docx", ".pdf", ".txt", ".md"].includes(ext)) {
+    throw new Error(`暂不支持 ${ext || "该类型"}。本工具直接读取 .docx、含文本层的 .pdf、以及 .txt/.md 纯文本。`);
   }
   const cacheKey = `${resolved}:${info.size}:${info.mtimeMs}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
@@ -48,7 +49,11 @@ export async function ingestDocument(filePath, cwd = process.cwd()) {
   const buffer = await readFile(resolved);
   if (buffer.length > 80 * 1024 * 1024) throw new Error("文件超过 80 MB 的原型上限，请确认是否为单个手稿文件。");
   const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
-  const doc = ext === ".docx" ? await parseDocx(buffer, path.basename(resolved)) : await parsePdf(buffer, path.basename(resolved));
+  const doc = ext === ".docx"
+    ? await parseDocx(buffer, path.basename(resolved))
+    : ext === ".pdf"
+      ? await parsePdf(buffer, path.basename(resolved))
+      : parsePlainText(buffer, path.basename(resolved));
   const result = {
     doc,
     fileInfo: {

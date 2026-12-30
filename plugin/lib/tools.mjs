@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { ingestDocument, summarizeDocumentForTool, resolveFilePath, makeSnippet } from "./documents.mjs";
 import { runRefCheck } from "./refcheck.mjs";
+import { runClaimcite } from "./claimcite.mjs";
 import { generateText } from "./llm.mjs";
 import { buildSummaryUser, buildAuditUser, SUMMARY_SYSTEM, AUDIT_SYSTEM, PROMPT_VERSION } from "./prompts.mjs";
 import { splitSummary, parseModelJson, postProcessAudit, statusCounts, STATUS_META, renderMarkdownReport } from "./audit.mjs";
@@ -96,6 +97,20 @@ function renderRefCheck(value) {
   return lines.join("\n");
 }
 
+function renderClaimcite(value) {
+  const s = value.summary || {};
+  const lines = [`ClaimCite：通过 ${s.ok ?? 0} · 警告 ${s.warning ?? 0} · 错误 ${s.error ?? 0} · 未核查 ${s.unchecked ?? 0}`];
+  lines.push("只证明文中引用的存在性、元数据或引号原文是否匹配；不判断转述是否忠实，也不替代人工。");
+  for (const f of value.findings || []) {
+    const bits = [f.status, `L${f.line ?? "?"}`, f.id, ...(f.codes || [])];
+    if (f.retracted) bits.push("RETRACTED");
+    if (f.title_match && f.title_match !== "not_stated") bits.push(`title:${f.title_match}`);
+    if (f.year_match) bits.push(`year:${f.year_match}`);
+    lines.push(bits.filter(Boolean).join(" · "));
+  }
+  return lines.join("\n");
+}
+
 export function buildEvidenceLensTools(ctx, rawConfig) {
   const cfg = resolveConfig(rawConfig);
   const lastSummaries = new Map();
@@ -127,11 +142,11 @@ export function buildEvidenceLensTools(ctx, rawConfig) {
 
   const readDocument = {
     name: "evidence_lens_read_document",
-    description: "直接读取原始 .docx 或 .pdf（不先转成 txt）：提取题名、摘要、正文结构、参考文献数量、文中引文数量与未解析编号。适合在核查前先确认文件结构与摘要；返回摘要全文。",
+    description: "直接读取原始 .docx、.pdf 或已给定的 .txt/.md 文本副本：提取题名、摘要、正文结构、参考文献数量、文中引文数量与未解析编号。适合在核查前先确认文件结构与摘要；返回摘要全文。",
     parameters: {
       type: "object",
       properties: {
-        file: { type: "string", description: "原始 .docx 或 .pdf 的路径。推荐绝对路径；相对路径按当前会话工作目录解析。" }
+        file: { type: "string", description: ".docx / .pdf / .txt / .md 的路径。推荐绝对路径；相对路径按当前会话工作目录解析。" }
       },
       required: ["file"]
     },
@@ -145,7 +160,7 @@ export function buildEvidenceLensTools(ctx, rawConfig) {
 
   const extractCitations = {
     name: "evidence_lens_extract_citations",
-    description: "直接从原始 .docx/.pdf 读取参考文献表与文中数字引文（如 [1]、[4–7]），建立编号→文献→上下文句的映射；报告无法解析的引用和未被引用的文献。当前原型针对数字编号样式，作者–年份式检索请人工核对。",
+    description: "直接从原始 .docx/.pdf/.txt/.md 读取参考文献表与文中数字引文（如 [1]、[4–7]），建立编号→文献→上下文句的映射；报告无法解析的引用和未被引用的文献。当前原型针对数字编号样式，作者–年份式检索请人工核对。",
     parameters: {
       type: "object",
       properties: {
@@ -197,7 +212,7 @@ export function buildEvidenceLensTools(ctx, rawConfig) {
 
   const summarizeDocument = {
     name: "evidence_lens_summarize_document",
-    description: "用已配置的 DSH 模型路由阅读原始 .docx/.pdf 全文并生成一段中文 AI 摘要（约 6 个可核查句），供 Evidence Lens 随后核查。不会把原文写到报告之外。",
+    description: "用已配置的 DSH 模型路由阅读原始 .docx/.pdf/.txt/.md 全文并生成一段中文 AI 摘要（约 6 个可核查句），供 Evidence Lens 随后核查。不会把原文写到报告之外。",
     parameters: {
       type: "object",
       properties: {
@@ -249,9 +264,33 @@ export function buildEvidenceLensTools(ctx, rawConfig) {
     }
   };
 
+  const claimciteCheck = {
+    name: "evidence_lens_claimcite_check",
+    description: "用内置的 claimcite 0.11.1（MIT，确定性、无 LLM）核查 Markdown/纯文本/BibTeX/LaTeX 的引用：DOI/PMID/arXiv 是否存在、是否撤稿、标题/年份/作者是否对应、引号原文是否见于摘要或开放全文、悬空/未引用编号。不会使用 OpenAI；逐条网络查询可能慢。默认可关掉普通网页抓取与无标识标题搜索。它不检查转述、不判断文献是否支持主张。",
+    parameters: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "要核查的 .md/.txt/.bib/.tex 路径（PDF/DOCX 先用 evidence_lens_read_document 或直接传纯文本草稿）。" },
+        search_missing: { type: "boolean", description: "可选：没有 DOI/PMID 的条目是否按标题搜索 Crossref/PubMed（默认 false，较慢）。" }
+      },
+      required: ["file"]
+    },
+    output: { ...OUTPUT, render: textRenderer(renderClaimcite) },
+    timeoutMs: 900000,
+    async execute(args, exec) {
+      const cwd = cwdOf(exec);
+      const file = resolveFilePath(args.file, cwd);
+      const ext = path.extname(file).toLowerCase();
+      if (![".md", ".markdown", ".txt", ".bib", ".tex"].includes(ext)) {
+        throw new Error("evidence_lens_claimcite_check 只接收 .md/.txt/.bib/.tex 纯文本草稿；PDF/DOCX 请先用 evidence_lens_read_document 提取正文。");
+      }
+      return toPlainJson(await runClaimcite(file, { searchMissing: args.search_missing === true, python: cfg.python, signal: exec?.signal }));
+    }
+  };
+
   const auditDocument = {
     name: "evidence_lens_audit_document",
-    description: "对原始 .docx/.pdf 执行完整的证据镜流程：直接读取原文件（含摘要、正文、参考文献与引文映射）；若未给 summary/summary_file，则先用配置的 DSH 模型生成中文摘要；再逐句核查证据充分性，校验模型返回的原文引文是否逐字存在，自动降级不可定位的支持性结论，并在会话工作区写出 JSON+Markdown 报告。",
+    description: "对原始 .docx/.pdf/.txt/.md 执行完整的证据镜流程：直接读取原文件（含摘要、正文、参考文献与引文映射）；若未给 summary/summary_file，则先用配置的 DSH 模型生成中文摘要；再逐句核查证据充分性，校验模型返回的原文引文是否逐字存在，自动降级不可定位的支持性结论，并在会话工作区写出 JSON+Markdown 报告。",
     parameters: {
       type: "object",
       properties: {
@@ -403,5 +442,5 @@ export function buildEvidenceLensTools(ctx, rawConfig) {
     }
   };
 
-  return [readDocument, extractCitations, summarizeDocument, auditDocument, verifyReferences];
+  return [readDocument, extractCitations, summarizeDocument, auditDocument, verifyReferences, claimciteCheck];
 }

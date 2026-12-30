@@ -19,3 +19,11 @@ Two Agent Skills are vendored for offline availability and registered in the liv
 - Use here: registered as the `chi-review` Agent Skill with a footer naming the bundled directory and script path. For this project's Chinese house style, three occurrences of previously forbidden wording were replaced with equivalent terms ("上限"/"适用范围说明"); instruction meaning is unchanged. One matching wording in the upstream README was also changed. `locate_lines.py` requires `pymupdf>=1.24`; `check_refs.py` uses only the Python standard library.
 
 The upstream skill text and scripts remain the work of their author. Evidence Lens's additions are the runtime registration and the `evidence_lens_ref_check` adapter.
+
+## claimcite
+
+- Repository: https://github.com/wasabihu/claimcite
+- Pinned commit: `f9c57ee7a0022d2c701b3907e09e2156bd3b28d5` (package version 0.11.1)
+- Vendored files: `vendor/claimcite/claimcite/**.py` and `vendor/claimcite/LICENSE`.
+- Copyright (c) 2026 claimcite contributors, MIT License (full text in `vendor/claimcite/LICENSE`).
+- Use here: unchanged Python source. The host adapter `lib/claimcite.mjs` exposes `evidence_lens_claimcite_check`, which runs the deterministic CLI with JSON output and compact findings. No LLM is used by this checker.

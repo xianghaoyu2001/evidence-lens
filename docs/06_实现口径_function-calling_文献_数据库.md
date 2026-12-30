@@ -4,9 +4,9 @@
 
 ## 1. function calling 做了吗？
 
-### 1.1 网页版：没有做多轮 function calling
+### 1.1 静态网页 / 旧版：还是单轮；本地独立 Agent：已经多轮 function calling
 
-新首页与旧版网页（`classic.html`）的核查请求都是一次 **Chat Completions + JSON 输出**：
+GitHub Pages 上的静态新首页、旧版网页（`classic.html`）与本地旧 `/api/llm` 路径仍是一次 **Chat Completions + JSON 输出**：
 
 ```
 browser /api/llm → fetch(endpoint/chat/completions, {
@@ -18,12 +18,13 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 - 前端只解析 `choices[0].message.content`，不发送 `tools`，不处理 `tool_calls`，没有多步工具循环。
 - `/api/llm` 是 loopback 透传代理：只把 Authorization 头与 payload 转发给你填的 endpoint，不存储、不记正文/密钥。
 - 网页的“抓取”是浏览器内正则/计数；引文校验是本地字符串比对，不是模型函数调用。
-- 所以不能说“这个网页用 function calling 跑了工具”。
-- 新版没有另写一套：`studio.js` 直接 import `plugin/lib/prompts.mjs` 与 `plugin/lib/audit.mjs`；本地上传接口也直接 import `plugin/lib/docx.mjs` / `pdf.mjs`。共享的是**函数和协议模块**，DSH Agent 侧仍通过 tools registry 调同一套实现。
+- 所以静态站 / 旧单轮路径不能说“这个页面用 function calling 跑了工具”。
+- **本地 `node server.mjs` 的新首页则走 `/api/agent`**：浏览器 POST 摘要、原文与配置给 loopback 服务；`agent/service.mjs` 把它们写入 `.agent-home/workspaces/<会话>/`，用项目 `node_modules` 里的 `@deepseek-ai/dsh@0.3.0-rc.4` 启动隔离 headless profile。DSH 内核的多步 Agent loop 通过 `tools` 真正调用 `evidence_lens_audit_document` 等；server 从 DSH 的 NDJSON 事件里投影 `tool_call`/`tool_result`，再从工具写出的 `.evidence.json` 取回现有结果界面。第二轮带同一 `session-id` 继续，会保留上下文并再次调用工具。`agent/runtime.mjs` 里禁用通用 shell/文件/网页工具，只留插件工具与技能。
+- 新版没有另写一套审计规则：无论是 `/api/agent` 的 DSH 工具，还是旧单轮回退，都复用 `plugin/lib/prompts.mjs`、`plugin/lib/audit.mjs`；`studio.js` 直接 import 同一套 audit 护栏。本地上传 `/api/extract` 也直接 import `plugin/lib/docx.mjs` / `pdf.mjs`。
 
 ### 1.2 DSH 插件：是 Host tool registry，不是 OpenAI tools 参数的循环
 
-`plugin/index.js` 通过 `ctx.tools.register(tool)` 注册五个有 JSON Schema 的 Agent 工具；同一插件还用 `ctx.skills.register(...)` 把 `ref-check` 与 `chi-review` 两个技能装入 DSH 的 skill catalog：
+`plugin/index.js` 通过 `ctx.tools.register(tool)` 注册六个有 JSON Schema 的 Agent 工具；同一插件还用 `ctx.skills.register(...)` 把 `ref-check` 与 `chi-review` 两个技能装入 DSH 的 skill catalog：
 
 | 工具 | 模型/Agent 用它做什么 | Host 侧实际执行 |
 |---|---|---|
@@ -32,8 +33,9 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 | `evidence_lens_summarize_document` | 要一段可核查的中文摘要 | 调 DSH `llm` 服务（本 profile 为 `deepseek-account/deepseek-flash`） |
 | `evidence_lens_audit_document` | 要完整核查与报告 | 读文件 → 必要时代写摘要 → 模型 → 解析/校验 → 写本地 JSON+MD |
 | `evidence_lens_ref_check` | 要核验参考文献是否真实存在、元数据是否匹配 | 运行内置 `ref-check` 技能脚本：Crossref / arXiv / DataCite |
+| `evidence_lens_claimcite_check` | 要确定性检查引用存在性、撤稿、作者/年份、引号原文 | 运行 vendored claimcite 0.11.1（纯 Python 标准库、无 LLM）；可联网查询 |
 
-这层是 **Agent 可以调用的工具**：在 DSH 会话里模型可以选工具并把 JSON 参数交给 Host，Host 执行后把结果还给 Agent。它没有调用 DeepSeek API 的 `tools` 字段；实际传输由 DSH 的 pi-ai 适配层负责。可以叫 tool use / agent tools，但不要把它和“网页做了 function calling”混为一谈。
+这层是 **Agent 可以调用的工具**：在 DSH 会话里模型可以选工具并把 JSON 参数交给 Host，Host 执行后把结果还给 Agent。独立 Agent 的实际传输由 DSH 内核的 `deepseek-official` Messages 适配器负责；静态单轮路径没用 `tools` 循环。
 
 ## 2. 怎么“识别文献”？
 
@@ -63,14 +65,14 @@ browser /api/llm → fetch(endpoint/chat/completions, {
 
 ## 3. 接入了什么数据库？
 
-- **新首页的“逐句证据核查”本身不查数据库**：它只对照你提供的摘要和原文；One-shot JSON Chat Completions 仍如 1.1 所述，不是 function-calling loop。网页没有向量库、嵌入模型、全文索引、RAG、OpenAlex/PubMed/Semantic Scholar 查询。
-- **DSH 插件新增了可选的实名核验工具**：`evidence_lens_ref_check` 执行内置的 `ref-check` 技能脚本（vendored，MIT）。它只发送**参考文献条目**（不发送正文/摘要），把 DOI 送 **Crossref**，把 arXiv ID 送 **arXiv API**，arXiv DOI 走 arXiv，Crossref 404 时回退 **DataCite**；再将整条引文与官方标题做 best-window 比对、核对年份，输出 `OK / REVIEW / MISMATCH / FAIL / ARXIV / NODOI`。
-- **实测**：AlphaFold 的 DOI → Crossref `OK` (score 1.0)，Attention Is All You Need 的 arXiv ID → arXiv `OK`，无 DOI 书章 → `NODOI`。工具仅核验参考文献元数据，不能证明该文献支持正文中的某个具体主张。
-- 没有服务器数据库。浏览器只有 localStorage（模型设置/可选记住 Key、旧版核对记录）；DSH 插件解析缓存仅在本进程内存，报告是你指定工作区的 JSON/Markdown 文件。
+- **逐句“证据是否充分”本身不查数据库**：`evidence_lens_audit_document` 只对照你提供的摘要和原文，模型判断的是那些句子有没有被给定原文支持。数据库类核验是 Agent 可以另外调用的工具，不混进上述逐句判断。
+- **`evidence_lens_ref_check`** 执行内置 `ref-check`（vendored，MIT）：仅发送**参考文献条目**（不发送正文/摘要），把 DOI 送 **Crossref**、arXiv ID 送 **arXiv API**、arXiv DOI 走 arXiv，Crossref 404 时回退 **DataCite**；将整条引文与官方标题做 best-window 比对、核对年份，输出 `OK / REVIEW / MISMATCH / FAIL / ARXIV / NODOI`。实测 AlphaFold DOI → Crossref `OK` (1.0)，Attention Is All You Need arXiv → `OK`，无 DOI 书章 → `NODOI`。
+- **`evidence_lens_claimcite_check`** 执行 vendored **claimcite 0.11.1**（MIT，纯标准库、无 LLM）：DOI/PMID/arXiv 存在性、撤稿标记、标题/年份/作者、悬空/未引用编号、引号原文是否见于摘要或开放全文。默认关闭普通网页抓取与无标识条目标题搜索（可在参数里打开）。它不检查转述，也不判断语义支持；实测同一组 3 条输入得到 2 ok + 1 unchecked（未开启标题搜索）。
+- 没有服务器数据库。浏览器只有 localStorage（模型设置/可选记住 Key、旧版核对记录）；解析缓存只在进程内存，`.agent-home/workspaces/` 是本地会话工作区的文本与报告，claimcite 可能维护其正常查询缓存。没有向量库、嵌入模型、全文索引或 RAG。
 
 ### 还没接的
 
-PMID/PubMed、OpenAlex、Semantic Scholar、CNKI、撤稿检查与多数据库交叉核验；作者–年份式参考文献的自动抽取。`OK` 只回答“元数据存在且匹配”，不回答“引用是否支持正文”。
+CNKI、OpenAlex、Semantic Scholar 等更多来源的整合检索；作者–年份式正文引文到参考文献的自动抽取仍只做尽力而为。ClaimCite 的撤稿/引号核查也只覆盖其可查到的来源，不等于穷尽。`OK` 只回答“存在/元数据/引号匹配”，不回答“引用是否支持正文”。
 
 ## 4. 具体用什么工具
 
@@ -80,12 +82,14 @@ PMID/PubMed、OpenAlex、Semantic Scholar、CNKI、撤稿检查与多数据库�
 | PDF | `pdfjs-dist` 文本层 | 文本行重建、上标数字候选、参考文献表 | `plugin/lib/pdf.mjs` |
 | 规范化/映射 | 自有 JS/正则 | 章节、文献编号、引文→参考文献、上下文 | `plugin/lib/structure.mjs` |
 | 引用校验 | 自有 JS（NFKC、去标记/空白规范化） | 模型引文是否在给定原文逐字存在；缺失自动降级 | `plugin/lib/audit.mjs` |
-| 模型 | OpenAI 兼容 Chat Completions 或 DSH pi-ai | 摘要生成/逐句证据核查（单次结构化输出） | 网页 `studio.js` / 旧 `app.js` / `plugin/lib/llm.mjs` |
+| 模型 | 内嵌 DSH Agent loop（本地）/ OpenAI Chat Completions（静态回退） | 多轮选择工具；DSH 插件调用 `llm` 服务生成摘要/做逐句核查 | `agent/runtime.mjs`、`agent/service.mjs` / `studio.js` |
 | 文件上传 | 本地 Node server `/api/extract` | 浏览器把原始 PDF/Word 字节交给本地解析；不经过云端转换器 | `server.mjs` |
 | 参考文献真实性 | 内置 `ref-check`（Crossref / arXiv / DataCite） | DOI/arXiv 标识解析、官方标题/年份比对、分类报告 | `plugin/lib/refcheck.mjs`；`plugin/skills/ref-check/scripts/check_refs.py` |
-| Agent tools & skills | DSH `ctx.tools.register` + `ctx.skills.register` | 五个工具 + `ref-check` / `chi-review` 两个内置技能 | `plugin/index.js`、`plugin/lib/skills.mjs`、`plugin/skills/` |
-| 测试 | Playwright + 本地 OpenAI-compatible mock | 端到端形状、降级、上传、报告等 | `tests/` |
+| 引用硬核查 | vendored ClaimCite 0.11.1 | 存在性、撤稿、作者/年份/引号等确定性检查 | `plugin/lib/claimcite.mjs`、`plugin/vendor/claimcite/` |
+| Agent 内核 | `@deepseek-ai/dsh@0.3.0-rc.4`（项目依赖） | 隔离 headless profile、多步工具调用、可续接 `session-id`、NDJSON 事件投影 | `package.json`、`agent/`；默认 home `.agent-home/` |
+| Agent tools & skills | DSH `ctx.tools.register` + `ctx.skills.register` | 六个工具 + `ref-check` / `chi-review` 两个内置技能 | `plugin/index.js`、`plugin/lib/skills.mjs`、`plugin/skills/` |
+| 测试 | Playwright + fake DSH CLI + OpenAI-compatible mock | 多轮工具 trace、报告回填、降级、上传等；`agent:check` 离线起真实内嵌内核 | `tests/` |
 
 **当前限制陈述（可直接用来答面试）**：
 
-> “网页端目前是单轮结构化模型调用，没有做多轮 function calling；工具调用是在 DSH 插件层做的。正文引文识别是本地解析：Word 用 JSZip 读 OOXML 上标引文，PDF 用 pdfjs-dist 文本层，把数字引文映射到 References 表。真实数据库核验是插件里新增的 `evidence_lens_ref_check`：仅对参考文献条目查 Crossref/arXiv/DataCite 元数据，输出 OK/REVIEW/MISMATCH 等。它证明元数据是否匹配，不证明引文支撑正文。没有接 PubMed/OpenAlex/CNKI 或向量检索。引文是否在给定原文逐字出现，是本地校验，不是模型自证。”
+> “静态 GitHub Pages 上仍是单轮结构化模型调用；本地 `node server.mjs` 已经自带 `@deepseek-ai/dsh` 内核，服务端启动隔离 headless profile，Agent 在同一会话里多轮调用 Evidence Lens 工具并写报告，再续接同一 session。正文引文识别仍是本地解析：Word 用 JSZip 读 OOXML 上标引文，PDF 用 pdfjs-dist 文本层，数字引文映射 References 表。确定性核查有两条：ref-check 查 Crossref/arXiv/DataCite 元数据；vendored ClaimCite 查存在性、撤稿、作者/年份和引号原文。它们都可能只覆盖一部分来源，且都不证明引文支持某个转述主张。引文是否在给定原文逐字出现，是本地校验，不是模型自证。”

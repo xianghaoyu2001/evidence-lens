@@ -123,7 +123,7 @@ try {
   });
   assert.deepEqual(tools.map((t) => t.name), [
     "evidence_lens_read_document", "evidence_lens_extract_citations",
-    "evidence_lens_summarize_document", "evidence_lens_audit_document", "evidence_lens_ref_check"
+    "evidence_lens_summarize_document", "evidence_lens_audit_document", "evidence_lens_ref_check", "evidence_lens_claimcite_check"
   ]);
   const exec = { agent: { session: { header: { cwd: tmp } } } };
   const summaryResult = await tools[2].execute({ file: "synthetic.docx" }, exec);

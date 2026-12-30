@@ -2,15 +2,16 @@
 
 把 Evidence Lens 从浏览器工作台推进到 **DeepSeek Harness 的 Host 工具层**：Agent 可以直接读原始 `DOCX` / `PDF`，自己生成中文摘要，再逐句核查摘要的证据充分性并写出报告；不需要先把论文手工转成 txt，也不需要把摘要逐段复制给小工具。
 
-## 它注册的五个工具 + 两个内置技能
+## 它注册的六个工具 + 两个内置技能
 
 | 工具 | 作用 |
 |---|---|
-| `evidence_lens_read_document` | 直接读取原始 `.docx` / `.pdf`，返回题名、摘要、章节结构、参考文献数、文中引文数与未解析编号。 |
+| `evidence_lens_read_document` | 直接读取原始 `.docx` / `.pdf` / `.txt` / `.md`，返回题名、摘要、章节结构、参考文献数、文中引文数与未解析编号。 |
 | `evidence_lens_extract_citations` | 解析数字编号引文与参考文献表，返回 `编号 → 第一作者/年份 → 引用上下文`；可保存完整映射 JSON。 |
 | `evidence_lens_summarize_document` | 用已配置的 DSH 模型路由，从原文生成中文 AI 摘要，供随后的核查使用。 |
 | `evidence_lens_audit_document` | 完整流水线：直接读原件 →（如未给摘要）生成摘要 → 逐句证据判断 → 原文引文逐字校验/自动降级 → 写 JSON + Markdown 报告。 |
 | `evidence_lens_ref_check` | 新增：调用内置的 `ref-check` 技能脚本，把参考文献的 DOI 送 Crossref、arXiv ID 送 arXiv（arXiv DOI 走 DataCite），逐条比官方标题/年份并给出 `OK / REVIEW / MISMATCH / FAIL / ARXIV / NODOI`。仅发送参考文献条目；需要网络。 |
+| `evidence_lens_claimcite_check` | 调用 vendored 的 ClaimCite 0.11.1（MIT，无 LLM）：DOI/PMID/arXiv 存在性、撤稿、标题/年份/作者、引号原文等确定性核查，输出 JSON/可读摘要。可关普通网页抓取和无标识标题搜索。 |
 
 在 DSH 新会话里可以直接说：
 
@@ -26,6 +27,8 @@
 - **`chi-review`** — [Imad7777/CHI-Review](https://github.com/Imad7777/CHI-Review)（commit `db051de…`）。CHI/HCI 审稿全流程（撰写 / 自查 / 外部审查三模式），带证据核验 grep 清单、PCS 填写、评分纪律、反驳预案和行号定位脚本。
 
 原作者的完整 MIT 许可、来源与本地小改记录固定在 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)：技能正文保留原意，仅按项目用词要求替换了 3 处中文措辞并在末尾附上本地路径。`chi-review/scripts/locate_lines.py` 需要 `pymupdf>=1.24`；`check_refs.py` 只用 Python 标准库。`evidence_lens_ref_check` 只把参考文献条目发给外部 API，不发送摘要/正文；返回的 `OK` 只表示元数据匹配，不代表文献支持正文主张。DOI/arXiv 识别依赖参考文献表中已有这些标识；无 DOI 的条目返回 `NODOI`，不判失败。
+
+`vendor/claimcite/` 是 [wasabihu/claimcite](https://github.com/wasabihu/claimcite) 0.11.1（commit `f9c57ee…`）的 MIT 纯标准库实现，许可与来源在 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。`evidence_lens_claimcite_check` 只读 `.md/.txt/.bib/.tex`，默认 `--no-web --no-search`；它是确定性来源核查，不判断转述是否忠实。
 
 ## 它是如何“直接读取”的
 
@@ -65,7 +68,7 @@ npm install
 
 - 用 Plugins / Add plugin 选择这个本地目录；或
 - 用 `plugin_manager` `install_bundle`，target 为 `plugin/` 的绝对路径；
-- 安装后在新会话里五个 `evidence_lens_*` 工具与 `ref-check` / `chi-review` 技能会出现。本仓库的开发 profile 已经安装并启用（DSH `0.3.0-rc.4`）。
+- 安装后在新会话里六个 `evidence_lens_*` 工具与 `ref-check` / `chi-review` 技能会出现。本仓库的开发 profile 已经安装并启用（DSH `0.3.0-rc.4`）。
 
 插件的 `engines.dsh` 是 `^0.3.0-rc.4`；更老版本可能缺少 `ctx.llm.stream` / 当前工具 registry API。
 

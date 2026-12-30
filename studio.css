@@ -578,6 +578,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .report-back:hover { border-color: #7dc4ae; color: #e4fff4; }
 
+.agent-zone { margin-top: 24px; }
+.agent-trace { color: #6f837a; font-family: var(--s-mono); font-size: 9px; }
+.agent-trace summary { width: fit-content; cursor: pointer; list-style-position: outside; }
+.agent-trace summary:hover { color: #a6c4b6; }
+.agent-trace ol { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 11px 0 0 16px; padding: 0; list-style: none; }
+.agent-trace li { color: #82958c; }
+.agent-trace li::before { content: "· "; color: #415d51; }
+.agent-trace li.is-error { color: var(--s-red); }
+.agent-thread { display: grid; gap: 9px; margin-top: 16px; }
+.agent-msg { max-width: min(760px, 92%); padding: 10px 13px; border: 1px solid #1b2b25; border-radius: 11px; color: #b9cdc4; font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-msg.is-user { justify-self: end; border-color: #284a3f; color: #d7eae1; background: #0a1511; }
+.agent-msg.is-agent { background: #08100d; }
+.agent-follow { display: flex; align-items: center; gap: 8px; max-width: 720px; margin-top: 16px; padding: 4px 5px 4px 15px; border: 1px solid #21372e; border-radius: 999px; background: #07100d; }
+.agent-follow:focus-within { border-color: #518e7a; box-shadow: 0 0 0 3px rgba(86, 201, 173, 0.07); }
+.agent-follow input { flex: 1; min-width: 0; padding: 7px 0; border: 0; outline: 0; color: #deeee7; background: transparent; font: inherit; font-size: 12px; }
+.agent-follow input::placeholder { color: #566c62; }
+.agent-follow button { flex: 0 0 auto; width: 29px; height: 29px; border: 0; border-radius: 50%; color: #06130e; background: #b2f1dc; font-size: 15px; cursor: pointer; }
+.agent-follow button:disabled { opacity: 0.45; cursor: wait; }
+.agent-follow-error { margin: 10px 0 0 !important; }
+
 .report-list { display: grid; gap: 10px; margin-top: 24px; }
 .r-claim {
   --tone: #889b92;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Evidence Lens — zero-dependency local host + optional OpenAI-compatible proxy.
+ * Evidence Lens — local host + embedded DSH agent + optional OpenAI-compatible proxy.
  *
  *   node server.mjs                  → http://127.0.0.1:4173
  *   PORT=5000 node server.mjs        → custom port
@@ -15,6 +15,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { agentHealth, AgentError, startAgentConversation, continueAgentConversation } from "./agent/service.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const HOST = "127.0.0.1";
@@ -40,7 +41,7 @@ const MIME = {
   ".woff2": "font/woff2"
 };
 
-const BLOCKED_TOP_LEVEL = new Set([".git", "node_modules", "tests"]);
+const BLOCKED_TOP_LEVEL = new Set([".git", "node_modules", "tests", "agent"]);
 const BLOCKED_FILES = new Set(["server.mjs", "package.json", "package-lock.json", "start-local.bat"]);
 
 function sendJson(res, status, body) {
@@ -298,6 +299,41 @@ const server = http.createServer(async (req, res) => {
       await proxyChat(req, res);
       return;
     }
+    if (url.pathname === "/api/agent/health" && req.method === "GET") {
+      try {
+        sendJson(res, 200, await agentHealth());
+      } catch (error) {
+        sendJson(res, 503, { ok: false, error: { message: error?.message || "内嵌 DSH 内核没有就绪。" } });
+      }
+      return;
+    }
+    if (url.pathname === "/api/agent") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { error: { message: "Use POST for /api/agent." } });
+        return;
+      }
+      if (!isAllowedOrigin(req.headers.origin)) {
+        sendJson(res, 403, { error: { message: "Origin not allowed for the local agent." } });
+        return;
+      }
+      let body;
+      try { body = await readJsonBody(req); }
+      catch (error) {
+        sendJson(res, error.code === "BODY_TOO_LARGE" ? 413 : 400, { error: { message: error.code === "BODY_TOO_LARGE" ? "材料太大，超过 2 MB。" : "请求不是合法 JSON。" } });
+        return;
+      }
+      try {
+        const result = body?.conversationId
+          ? await continueAgentConversation(body)
+          : await startAgentConversation(body);
+        sendJson(res, 200, result);
+      } catch (error) {
+        sendJson(res, Number.isInteger(error?.status) ? error.status : 500, {
+          error: { message: error?.message || "独立 Agent 运行失败。", code: error?.code || "AGENT" }
+        });
+      }
+      return;
+    }
     if (url.pathname === "/api/extract") {
       if (req.method !== "POST") {
         sendJson(res, 405, { error: { message: "Use POST with the raw file bytes for /api/extract." } });
@@ -325,7 +361,7 @@ server.on("error", (error) => {
 server.listen(PORT, HOST, () => {
   console.log("");
   console.log("  证据镜 Evidence Lens  →  http://127.0.0.1:" + PORT);
-  console.log("  本地代理已就绪；按 Ctrl+C 停止。");
+  console.log("  本地代理与内嵌 DSH Agent 已就绪；按 Ctrl+C 停止。");
   console.log("  密钥不会写入服务器日志。请勿在共享电脑上保存密钥。");
   console.log("");
 });

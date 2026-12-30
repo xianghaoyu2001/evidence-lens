@@ -335,7 +335,8 @@ try {
   assert.equal(await studio.locator("#report").isHidden(), true);
   await studio.locator("#settingsBtn").click();
   assert.equal(await studio.locator("#settingsModal").isVisible(), true);
-  await studio.locator("#settingsBase").fill(MOCK_BASE);
+  // Local standalone agent path: DSH official Messages adapter owns the route; the test double receives the prompt.
+  await studio.locator("#settingsBase").fill("https://api.deepseek.com");
   await studio.locator("#settingsModel").fill("mock-good");
   await studio.locator("#settingsKey").fill("test-key");
   await studio.locator("#settingsForm button[type=submit]").click();
@@ -348,7 +349,17 @@ try {
   assert.equal(await studio.locator("#reportList .r-claim.tone-warn").count(), 3);
   assert.match(await studio.locator("#reportMeta").innerText(), /mock-good · .*s · 引文 6\/6/);
   assert.equal((await studio.locator("#reportTitle").innerText()).trim(), "3 处需核对");
-  ok("对话框 → 本地 proxy → OpenAI-compatible mock：真实 API 形状的结构化逐句核查可渲染");
+  assert.equal(await studio.locator("#agentZone").isVisible(), true);
+  assert.match(await studio.locator("#agentTraceSummary").innerText(), /Agent · 2 次工具调用/);
+  await studio.locator("#agentTraceSummary").click();
+  assert.equal(await studio.locator("#agentTraceList li").count(), 2);
+  assert.match(await studio.locator("#agentTraceList").innerText(), /evidence_lens_audit_document/);
+  await studio.locator("#agentFollowInput").fill("请再谨慎一点");
+  await studio.locator("#agentFollowBtn").click();
+  await studio.waitForFunction(() => [...document.querySelectorAll(".agent-msg.is-agent")].some((el) => el.textContent.includes("FAKE_DIALOGUE_OK:")));
+  assert.match(await studio.locator(".agent-thread .agent-msg.is-user").innerText(), /请再谨慎一点/);
+  assert.match(await studio.locator("#agentTraceSummary").innerText(), /Agent · 3 次工具调用/);
+  ok("独立 Agent：内嵌 DSH 内核经多轮会话调用证据镜工具，写出报告，并支持同一会话继续追问");
   await studioContext.close();
 
   const studioMobileContext = await browser.newContext({ viewport: { width: 390, height: 844 } });

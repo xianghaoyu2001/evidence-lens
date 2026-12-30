@@ -6,14 +6,20 @@
   "description": "Evidence Lens — a runnable AI evidence-sufficiency workbench for scientific summaries.",
   "scripts": {
     "start": "node server.mjs",
+    "agent:check": "node tests/agent-kernel.mjs",
     "test": "node tests/run-all.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "screenshots": "node tests/capture.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24.22.3"
   },
   "devDependencies": {
     "playwright-core": "^1.55.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.3.0-rc.4",
+    "jszip": "3.10.1",
+    "pdfjs-dist": "5.4.296"
   }
 }

@@ -43,6 +43,15 @@ const dom = {
   reportTitle: $("#reportTitle"),
   reportMeta: $("#reportMeta"),
   reportList: $("#reportList"),
+  agentZone: $("#agentZone"),
+  agentTrace: $("#agentTrace"),
+  agentTraceSummary: $("#agentTraceSummary"),
+  agentTraceList: $("#agentTraceList"),
+  agentThread: $("#agentThread"),
+  agentFollowForm: $("#agentFollowForm"),
+  agentFollowInput: $("#agentFollowInput"),
+  agentFollowBtn: $("#agentFollowBtn"),
+  agentFollowError: $("#agentFollowError"),
   backToComposerBtn: $("#backToComposerBtn"),
   modelStatus: $("#modelStatus"),
   modelLed: $("#modelLed"),
@@ -70,6 +79,12 @@ const state = {
   config: loadConfig(),
   running: false,
   proxyAvailable: false,
+  agentAvailable: false,
+  agentConversationId: null,
+  agentSessionId: null,
+  agentTrace: [],
+  agentMessages: [],
+  agentBusy: false,
   toastTimer: null,
   dragDepth: 0,
   lastFocus: null
@@ -217,11 +232,13 @@ function syncTextarea() {
 }
 
 function resetResultOnEdit() {
-  if (!state.result) return;
-  state.result = null;
-  state.resultMode = null;
-  state.resultMeta = null;
-  dom.report.hidden = true;
+  if (state.result) {
+    state.result = null;
+    state.resultMode = null;
+    state.resultMeta = null;
+    dom.report.hidden = true;
+  }
+  resetAgentConversation();
 }
 
 function resizeTextarea() {
@@ -500,6 +517,135 @@ async function requestAudit(signal) {
 }
 
 // ---------------------------------------------------------------------------
+// Standalone agent: DSH kernel + multi-turn tool calls
+// ---------------------------------------------------------------------------
+async function detectAgent() {
+  if (!state.proxyAvailable) return false;
+  try {
+    const response = await fetch("/api/agent/health", { cache: "no-store" });
+    const data = await response.json();
+    return response.ok && data?.ok === true && (data?.embeddedDsh === true || data?.testDouble === true);
+  } catch { return false; }
+}
+
+function usesEmbeddedAgent() {
+  if (!state.agentAvailable) return false;
+  try { return new URL(state.config.baseUrl).hostname === "api.deepseek.com"; } catch { return false; }
+}
+
+function resetAgentConversation() {
+  state.agentConversationId = null;
+  state.agentSessionId = null;
+  state.agentTrace = [];
+  state.agentMessages = [];
+  state.agentBusy = false;
+  if (!dom.agentZone) return;
+  dom.agentZone.hidden = true;
+  dom.agentTraceList.innerHTML = "";
+  dom.agentThread.innerHTML = "";
+  dom.agentFollowInput.value = "";
+  dom.agentFollowError.hidden = true;
+}
+
+async function postAgent(payload, signal) {
+  let response;
+  try {
+    response = await fetch("/api/agent", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    throw new ApiFailure("没有连到本地独立 Agent。请先运行 node server.mjs，再从 http://127.0.0.1:4173 打开此页。", { code: "AGENT_NETWORK" });
+  }
+  const raw = await response.text();
+  let data = null;
+  try { data = JSON.parse(raw); } catch { /* handle below */ }
+  if (!response.ok || !data?.ok) {
+    throw new ApiFailure(data?.error?.message || `独立 Agent 返回 HTTP ${response.status}。`, { detail: raw.slice(0, 500), status: response.status, code: data?.error?.code || "AGENT_HTTP" });
+  }
+  return data;
+}
+
+function renderAgentTraceUI() {
+  if (!dom.agentZone) return;
+  const trace = state.agentTrace || [];
+  dom.agentTraceSummary.textContent = `Agent · ${trace.length} 次工具调用`;
+  dom.agentTraceList.innerHTML = trace.map((t) => `<li class="${t.status === "error" ? "is-error" : ""}">${escapeHtml(t.tool || "工具")} ${escapeHtml(t.status === "error" ? "失败" : t.status === "running" ? "运行中" : "完成")}</li>`).join("");
+  dom.agentThread.innerHTML = (state.agentMessages || []).map((m) => `<div class="agent-msg is-${m.role === "user" ? "user" : "agent"}">${escapeHtml(m.text || "")}</div>`).join("");
+  dom.agentZone.hidden = !state.agentConversationId;
+}
+
+function appendAgentMessage(role, text) {
+  state.agentMessages.push({ role, text });
+  const node = document.createElement("div");
+  node.className = `agent-msg is-${role === "user" ? "user" : "agent"}`;
+  node.textContent = text || "";
+  dom.agentThread.appendChild(node);
+  dom.agentZone.hidden = false;
+}
+
+async function requestAgentAudit(summary, source, signal) {
+  const data = await postAgent({
+    materials: { summary, source },
+    apiKey: state.config.apiKey,
+    baseUrl: state.config.baseUrl,
+    model: state.config.model
+  }, signal);
+  if (!data.report?.result) {
+    throw new ApiFailure("Agent 已结束，但没有找到 evidence_lens_audit_document 写出的报告。", { detail: data.text || "" });
+  }
+  state.agentConversationId = data.conversationId;
+  state.agentSessionId = data.sessionId;
+  state.agentTrace = Array.isArray(data.trace) ? data.trace : [];
+  state.agentMessages = data.text ? [{ role: "agent", text: data.text }] : [];
+  state.result = data.report.result;
+  state.resultMode = "agent";
+  state.resultMeta = {
+    model: data.report.run?.model || state.config.model,
+    elapsedMs: data.report.run?.elapsedMs || 0,
+    usage: data.report.run?.usage || null,
+    promptVersion: data.report.run?.promptVersion || PROMPT_VERSION,
+    provider: data.report.run?.provider || "dsh"
+  };
+  renderReport();
+  renderAgentTraceUI();
+}
+
+async function handleAgentFollow(event) {
+  if (event) event.preventDefault();
+  if (state.agentBusy || !state.agentConversationId) return;
+  const message = dom.agentFollowInput.value.trim();
+  if (!message) return;
+  dom.agentFollowError.hidden = true;
+  state.agentBusy = true;
+  dom.agentFollowBtn.disabled = true;
+  dom.agentFollowInput.disabled = true;
+  dom.agentFollowInput.value = "";
+  appendAgentMessage("user", message);
+  try {
+    const data = await postAgent({
+      conversationId: state.agentConversationId,
+      message,
+      apiKey: state.config.apiKey,
+      baseUrl: state.config.baseUrl,
+      model: state.config.model
+    });
+    if (Array.isArray(data.trace)) state.agentTrace.push(...data.trace);
+    appendAgentMessage("agent", data.text || "（没有文字回复）");
+    renderAgentTraceUI();
+  } catch (error) {
+    dom.agentFollowError.textContent = readableError(error);
+    dom.agentFollowError.hidden = false;
+    dom.agentFollowInput.value = message;
+  } finally {
+    state.agentBusy = false;
+    dom.agentFollowBtn.disabled = false;
+    dom.agentFollowInput.disabled = false;
+    dom.agentFollowInput.focus({ preventScroll: true });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Result rendering
 // ---------------------------------------------------------------------------
 function atomHtml(atom) {
@@ -734,20 +880,26 @@ async function handleAnalyze(event) {
     return;
   }
   state.running = true;
+  resetResultOnEdit();
   dom.form.classList.add("is-loading");
   dom.form.setAttribute("aria-busy", "true");
   dom.sendBtn.disabled = true;
   dom.roleHint.textContent = "核查中";
   const start = performance.now();
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 180000);
+  const agentMode = usesEmbeddedAgent();
+  const timer = window.setTimeout(() => controller.abort(), agentMode ? 480000 : 180000);
   try {
-    const response = await requestAudit(controller.signal);
-    const parsed = parseModelJson(response.text);
-    state.result = postProcessAudit(parsed, summary, source);
-    state.resultMode = "live";
-    state.resultMeta = { model: state.config.model, elapsedMs: performance.now() - start, usage: response.usage, promptVersion: PROMPT_VERSION };
-    renderReport();
+    if (agentMode) {
+      await requestAgentAudit(summary, source, controller.signal);
+    } else {
+      const response = await requestAudit(controller.signal);
+      const parsed = parseModelJson(response.text);
+      state.result = postProcessAudit(parsed, summary, source);
+      state.resultMode = "live";
+      state.resultMeta = { model: state.config.model, elapsedMs: performance.now() - start, usage: response.usage, promptVersion: PROMPT_VERSION };
+      renderReport();
+    }
     window.requestAnimationFrame(() => dom.report.scrollIntoView({ behavior: "smooth", block: "start" }));
     const c = statusCounts(state.result.claims);
     showToast(`核查完成：${c.direct} 条有直接证据，${c.needs} 条需核对原文`, 4000);
@@ -789,6 +941,7 @@ function bindEvents() {
   });
   for (const tab of dom.tabs) tab.addEventListener("click", () => activateRole(tab.dataset.role));
   dom.form.addEventListener("submit", handleAnalyze);
+  dom.agentFollowForm.addEventListener("submit", handleAgentFollow);
   dom.form.addEventListener("dragenter", (event) => {
     if (!hasTransferData(event)) return;
     event.preventDefault();
@@ -853,6 +1006,7 @@ async function boot() {
   renderCapture();
   bindEvents();
   state.proxyAvailable = await detectProxy();
+  state.agentAvailable = await detectAgent();
   const health = new URLSearchParams(location.search).get("demo");
   if (health === "1") loadExample();
 }

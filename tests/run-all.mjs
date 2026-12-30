@@ -5,6 +5,7 @@
  */
 import { spawn } from "node:child_process";
 import path from "node:path";
+import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +55,13 @@ process.on("SIGTERM", () => {
 });
 
 try {
-  const server = start("server.mjs", { PORT: String(APP_PORT) });
+  const agentHome = path.join(root, "test-results", "agent-home-" + process.pid);
+  rmSync(agentHome, { recursive: true, force: true });
+  const server = start("server.mjs", {
+    PORT: String(APP_PORT),
+    EVIDENCE_LENS_DSH_BIN: path.join(root, "tests", "fake-dsh-headless.mjs"),
+    EVIDENCE_LENS_AGENT_HOME: agentHome
+  });
   const mock = start("tests/mock-openai.mjs", { MOCK_PORT: String(MOCK_PORT) });
   await Promise.all([
     waitFor(`http://127.0.0.1:${APP_PORT}/api/health`),
